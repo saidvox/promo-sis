@@ -38,7 +38,7 @@ npm run build
 
 En Cloudflare, abre el Worker `promo-sis` y usa **New deployment** para subir el contenido de `dist`. También puedes publicarlo desde una sesión de Wrangler autorizada en la cuenta `saidvox` con `npx --yes wrangler@4.168.0 deploy`.
 
-Si automatizas la publicación, define `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en el entorno de compilación.
+GitHub Actions compila y publica el Worker con cada cambio en `main`. Usa las variables `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` y `CLOUDFLARE_ACCOUNT_ID` del repositorio, y el secreto `CLOUDFLARE_API_TOKEN` limitado a `promo-sis`.
 
 Para publicar el cierre de pagos, aplica primero las migraciones de cierre y protección de nombres en el Supabase del proyecto.
 
