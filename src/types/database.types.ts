@@ -1,3 +1,4 @@
+import type { PromotionClosingBalance, PromotionClosingPayment } from './promotion-closing.types'
 import type { Mesa, MesaResumen, MesaAsiento, MesaCesion, MesaAbono, MesaInvitado, MesaCuenta, SalonObjeto, MesaTable } from './mesas.types'
 
 export type Json =
@@ -16,6 +17,7 @@ export type Database = {
   }
   public: {
     Tables: {
+      promocion_abonos_cierre: MesaTable<PromotionClosingPayment>
       mesas: MesaTable<Mesa>
       mesa_cesiones: MesaTable<MesaCesion>
       mesa_abonos: MesaTable<MesaAbono>
@@ -638,9 +640,18 @@ export type Database = {
       }
     }
     Views: {
+      promocion_saldos_cierre: { Row: PromotionClosingBalance; Relationships: [] }
       mesas_resumen: { Row: MesaResumen; Relationships: [] }
     }
     Functions: {
+      registrar_abono_cierre: {
+        Args: { p_id: string; p_perfil_id: string; p_monto: number; p_fecha: string; p_referencia: string; p_voucher_path?: string | null }
+        Returns: undefined
+      }
+      asignar_excedente_extras: {
+        Args: { p_perfil_id: string; p_monto: number; p_anterior: number }
+        Returns: undefined
+      }
       preparar_mesas_evento: { Args: never; Returns: undefined }
       actualizar_mesa_evento: {
         Args: { p_perfil_id: string; p_version: number; p_extras: number; p_notas: string }

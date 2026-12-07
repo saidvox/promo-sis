@@ -51,7 +51,7 @@ const data = {
       icon: <SparklesIcon />,
     },
     {
-      title: "Configuración Cuotas",
+      title: "Cuota final",
       url: "settings",
       icon: <Settings2Icon />,
     },

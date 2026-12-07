@@ -89,13 +89,13 @@ export function CreateInscripcionDialog({ className }: { readonly className?: st
 
   const enrolledIds = new Set(inscripciones?.map((inscripcion) => inscripcion.perfil_id) ?? [])
   const allStudents: Perfil[] = studentsGroup?.all ?? []
-  const availableStudents = allStudents.filter((student) => !enrolledIds.has(student.id))
+  const availableStudents = allStudents.filter((student) => student.activo && !enrolledIds.has(student.id))
   const selectedStudent = availableStudents.find((student) => student.id === perfilId)
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!perfilId) {
+    if (!perfilId || !selectedStudent) {
       toast.error('Debes seleccionar un estudiante')
       return
     }

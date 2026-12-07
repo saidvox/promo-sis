@@ -10,9 +10,9 @@ export function validateMesaVoucher(file: File) {
   return null
 }
 
-export async function registerMesaPayment(input: {
-  id: string; profileId: string; amount: number; method: string; reference: string; file: File | null
-}) {
+export async function uploadPaymentVoucher(input: {
+  id: string; profileId: string; file: File | null
+}, scope: 'extras' | 'cierre') {
   let path: string | null = null
   let createdFile = false
   if (input.file) {
@@ -22,21 +22,33 @@ export async function registerMesaPayment(input: {
     const digest = await crypto.subtle.digest('SHA-256', await input.file.arrayBuffer())
     const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
     const extension = input.file.type === 'image/jpeg' ? 'jpg' : input.file.type === 'image/png' ? 'png' : 'webp'
-    path = `${input.profileId}/extras/${input.id}/${hash}.${extension}`
+    path = `${input.profileId}/${scope}/${input.id}/${hash}.${extension}`
     const { error } = await supabase.storage.from(BUCKET).upload(path, input.file, { contentType: input.file.type, upsert: false })
     if (error && error.name !== 'Duplicate' && !/already exists|duplicate/i.test(error.message)) throw error
     createdFile = !error
   }
+  return { path, createdFile }
+}
+
+export async function discardRejectedVoucher(
+  upload: Awaited<ReturnType<typeof uploadPaymentVoucher>>, error: { code: string } | null,
+) {
+  // A network error can mean that the operation committed. Retain the image for a retry.
+  if (error && /^[0-9A-Z]{5}$/.test(error.code) && upload.createdFile && upload.path) {
+    await supabase.storage.from(BUCKET).remove([upload.path])
+  }
+}
+
+export async function registerMesaPayment(input: {
+  id: string; profileId: string; amount: number; method: string; reference: string; file: File | null
+}) {
+  const upload = await uploadPaymentVoucher(input, 'extras')
   const { error } = await supabase.rpc('registrar_abono_mesa_con_comprobante', {
     p_id: input.id, p_perfil_id: input.profileId, p_monto: input.amount, p_metodo: input.method, p_referencia: input.reference,
-    p_voucher_path: path, p_voucher_filename: input.file?.name ?? null,
+    p_voucher_path: upload.path, p_voucher_filename: input.file?.name ?? null,
     p_voucher_mime_type: input.file?.type ?? null, p_voucher_size: input.file?.size ?? null,
   })
-  // Only a definite database rejection permits cleanup. An uncertain network result
-  // keeps the image available for an idempotent retry, including a committed payment.
-  if (error && /^[0-9A-Z]{5}$/.test(error.code) && createdFile && path) {
-    await supabase.storage.from(BUCKET).remove([path])
-  }
+  await discardRejectedVoucher(upload, error)
   return { error }
 }
 

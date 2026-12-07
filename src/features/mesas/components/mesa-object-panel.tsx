@@ -1,9 +1,4 @@
-import { useState } from 'react'
-import { SaveIcon } from 'lucide-react'
 import { supabase } from '@/lib/supabase/client'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Field, FieldLabel, FieldGroup } from '@/components/ui/field'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { SalonObjeto } from '@/types/mesas.types'
 import type { MatrixData } from '@/features/payments/api/use-payments-matrix'
@@ -13,38 +8,21 @@ import { familyColor } from '../utils/salon-geometry'
 import { MesaAssignmentControl } from './mesa-assignment-control'
 import { useMesaPermissions } from '../utils/mesa-permissions'
 
-export function MesaObjectPanel({ object, data, matrix, busy, onAction, onSave }: {
+export function MesaObjectPanel({ object, data, matrix, busy, onAction }: {
   object: SalonObjeto; data: MesasData; matrix: MatrixData; busy: boolean
-  onAction: MesaAction; onSave: (object: SalonObjeto) => Promise<void>
+  onAction: MesaAction
 }) {
-  const [name, setName] = useState(object.nombre)
   const { canManage } = useMesaPermissions()
-  const [width, setWidth] = useState(String(object.ancho))
-  const [height, setHeight] = useState(String(object.alto))
   const profileMap = new Map(matrix.perfilesInscritos.map((p) => [p.id, p]))
 
   return <div className="flex flex-col gap-5">
     {object.tipo === 'mesa_familiar' && <>
       <h2 className="text-base font-semibold">Mesa familiar · 8 asientos</h2>
       <p className="text-sm text-muted-foreground">Esta mesa está libre. Asigna al graduado cuya familia ocupará sus ocho asientos.</p>
-      <MesaAssignmentControl key={object.version} object={object} objects={data.objetos} profiles={matrix.perfilesInscritos} busy={busy} onAction={onAction} />
+      <MesaAssignmentControl key={object.version} object={object} objects={data.objetos} profiles={matrix.perfilesInscritos} paymentOrder={matrix.paymentOrder} busy={busy} onAction={onAction} />
     </>}
-    <form className="flex flex-col gap-3" onSubmit={(event) => {
-      event.preventDefault()
-      void onSave({ ...object, nombre: name.trim(), ancho: Number(width), alto: Number(height) })
-    }}>
-      <h2 className="text-base font-semibold">{object.tipo === 'mesa_extras' ? 'Mesa compartida · 8 asientos' : object.tipo === 'zona' ? 'Zona del salón' : 'Nombre de la mesa'}</h2>
-      <FieldGroup>
-        <Field><FieldLabel htmlFor="objeto-nombre">Nombre en el plano</FieldLabel><Input id="objeto-nombre" value={name} onChange={(event) => setName(event.target.value)} required maxLength={80} disabled={busy} /></Field>
-        {object.tipo === 'zona' && <>
-          <Field><FieldLabel htmlFor="objeto-ancho">Ancho en el plano</FieldLabel><Input id="objeto-ancho" type="number" min="80" max="4000" value={width} onChange={(event) => setWidth(event.target.value)} required disabled={busy} /></Field>
-          <Field><FieldLabel htmlFor="objeto-alto">Alto en el plano</FieldLabel><Input id="objeto-alto" type="number" min="80" max="4000" value={height} onChange={(event) => setHeight(event.target.value)} required disabled={busy} /></Field>
-        </>}
-      </FieldGroup>
-      <Button type="submit" variant="outline" disabled={busy}><SaveIcon data-icon="inline-start" />Guardar nombre{object.tipo === 'zona' && ' y tamaño'}</Button>
-    </form>
     {object.tipo === 'mesa_extras' && <div className="flex flex-col gap-3">
-      <h3 className="text-sm font-semibold">Familia de cada asiento</h3>
+      <h2 className="text-base font-semibold">Familia de cada asiento</h2>
       <p className="text-xs text-muted-foreground">Los colores identifican los roles del comité; el resto de familias se ve en blanco y negro. Para mover un invitado, libera su asiento y asígnalo en la posición deseada.</p>
       {Array.from({ length: 8 }, (_, index) => {
         const position = index + 1

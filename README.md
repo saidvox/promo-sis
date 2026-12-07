@@ -40,10 +40,12 @@ En Cloudflare, abre el Worker `promo-sis` y usa **New deployment** para subir el
 
 Si automatizas la publicación, define `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en el entorno de compilación.
 
+Para publicar el cierre de pagos, aplica primero las migraciones de cierre y protección de nombres en el Supabase del proyecto.
+
 ## Mesas e invitados
 
 - Cada familia incluye ocho asientos; los extras cuestan S/40 y se ubican en mesas compartidas.
-- Las familias se asignan a mesas numeradas. En celular se usan las listas de asignación y saldos; en escritorio, el plano tiene mesas fijas y permite recorrer y ampliar la vista. El salón crece con los participantes activos e inscritos.
+- Las familias se asignan desde el detalle de una mesa numerada en el plano, disponible en celular y escritorio. El plano permite recorrer y ampliar la vista. El selector de familia ordena por fecha y hora de cierre de la cuota; el salón crece con los participantes activos e inscritos.
 - La lista de invitados exige nombres y apellidos en cada fila utilizada. Los comprobantes de pago se guardan en Storage privado.
 - `mesa_cuentas_sistema` relaciona las cuentas de acceso con sus fichas de participante. Sus elecciones solo pueden cambiarlas el titular o el owner.
 - Los vínculos de cuentas de solo acceso y la marca `es_owner` se configuran desde el servidor; los clientes autenticados no tienen permiso para modificarlos. Al incorporar una nueva cuenta, revisar este vínculo sin duplicar su ficha financiera.

@@ -38,7 +38,8 @@ async function fetchMesas(): Promise<MesasData> {
 
 export function useMesas() {
   return useSWR<MesasData, Error>('api/mesas', fetchMesas, {
-    revalidateOnFocus: false,
+    revalidateOnFocus: true,
+    revalidateIfStale: true,
     refreshInterval: 60_000,
   })
 }
@@ -51,18 +52,4 @@ export async function refreshMesas() {
     mutate((key) => Array.isArray(key) && String(key[0]).includes('audit-logs')),
     mutate((key) => Array.isArray(key) && key[0] === 'api/family-guests'),
   ])
-}
-
-export async function saveSalonObject(object: SalonObjeto) {
-  const { error } = await supabase.rpc('guardar_objeto_salon', {
-    p_id: object.id,
-    p_version: object.version,
-    p_x: Math.round(object.x),
-    p_y: Math.round(object.y),
-    p_nombre: object.nombre.trim(),
-    p_ancho: Math.round(object.ancho),
-    p_alto: Math.round(object.alto),
-  })
-  if (error) throw new Error(error.message)
-  await mutate('api/mesas')
 }

@@ -1,0 +1,138 @@
+.page {
+  display: flex;
+  flex: 1;
+  container-type: inline-size;
+  padding: clamp(1rem, 2.5vw, 2.25rem);
+}
+
+.surface {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+  align-items: center;
+  gap: clamp(1.25rem, 4vw, 4rem);
+  width: 100%;
+  min-height: calc(100dvh - 9rem);
+  overflow: hidden;
+  padding: clamp(2rem, 6vw, 6rem);
+  border: 1px solid hsl(var(--border));
+  border-radius: 1.5rem;
+  background: radial-gradient(ellipse at 78% 45%, color-mix(in oklab, hsl(var(--event-transfer)) 15%, transparent), transparent 53%), hsl(var(--card));
+}
+
+.copy {
+  display: flex;
+  flex-direction: column;
+  gap: .55rem;
+}
+
+.price {
+  font-size: clamp(2.85rem, 8.45cqw, 7.5rem);
+  font-weight: 750;
+  line-height: .98;
+  letter-spacing: -.075em;
+  font-variant-numeric: tabular-nums;
+}
+
+.illustration {
+  position: relative;
+  display: grid;
+  justify-self: center;
+  place-items: center;
+  width: min(100%, 25rem);
+  aspect-ratio: 1;
+}
+
+.orbit {
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  border: 1px dashed color-mix(in oklab, hsl(var(--event-transfer)) 38%, hsl(var(--border)));
+  box-shadow: 0 0 0 1.45rem color-mix(in oklab, hsl(var(--event-transfer)) 4%, transparent);
+}
+
+.ticket {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  width: 69%;
+  padding: 1.3rem 1rem;
+  border: 1px solid color-mix(in oklab, hsl(var(--event-transfer)) 50%, hsl(var(--border)));
+  border-radius: 1.2rem;
+  background: linear-gradient(145deg, color-mix(in oklab, hsl(var(--event-transfer)) 24%, hsl(var(--card))), hsl(var(--card)));
+  transform: rotate(-11deg);
+  box-shadow: 0 1.2rem 3rem color-mix(in oklab, hsl(var(--event-transfer)) 18%, transparent);
+  animation: ticket-entry 680ms cubic-bezier(.2, .75, .25, 1) both;
+}
+
+.ticket svg {
+  width: clamp(2.25rem, 6vw, 5.2rem);
+  height: auto;
+  stroke-width: 1.3;
+  color: hsl(var(--event-transfer));
+}
+
+.ticket span {
+  font-size: clamp(.95rem, 2.1vw, 1.5rem);
+  font-weight: 650;
+}
+
+.perforation {
+  width: 100%;
+  border-top: 1px dashed color-mix(in oklab, hsl(var(--foreground)) 35%, transparent);
+}
+
+.lock {
+  position: absolute;
+  right: 5%;
+  bottom: 15%;
+  display: grid;
+  place-items: center;
+  width: 22%;
+  aspect-ratio: 1;
+  border: 1px solid color-mix(in oklab, hsl(var(--event-transfer)) 33%, hsl(var(--border)));
+  border-radius: 28%;
+  background: hsl(var(--event-transfer));
+  color: hsl(var(--primary-foreground));
+  transform: rotate(10deg);
+  animation: lock-entry 600ms 150ms cubic-bezier(.2, .75, .25, 1) both;
+}
+
+.lock svg {
+  width: 49%;
+  height: auto;
+  stroke-width: 1.65;
+}
+
+@keyframes ticket-entry {
+  from { opacity: 0; transform: translateY(.8rem) rotate(-16deg) scale(.97); }
+}
+
+@keyframes lock-entry {
+  from { opacity: 0; transform: translateY(.55rem) rotate(22deg) scale(.9); }
+}
+
+@container (max-width: 44rem) {
+  .surface {
+    align-content: center;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+    padding: 1.5rem;
+    min-height: calc(100dvh - 7rem);
+  }
+
+  .illustration {
+    width: min(80%, 14rem);
+  }
+
+  .copy {
+    align-items: center;
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticket, .lock { animation: none; }
+}

@@ -28,7 +28,7 @@ const PAGE_TITLES = {
   payments: 'Registro de Pagos',
   expenses: 'Control de Egresos',
   activities: 'Actividades de Recaudacion',
-  settings: 'Configuracion',
+  settings: 'Cuota final',
   audit: 'Auditoria',
   mesas: 'Mesas e invitados',
 } as const

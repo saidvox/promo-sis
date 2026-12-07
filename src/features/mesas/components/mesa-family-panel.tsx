@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { formatMoney, getParticipantTotals } from '@/features/payments/utils/participant-totals'
+import { ApplyExtrasCredit } from '@/features/payments/components/apply-extras-credit'
 import type { MatrixData } from '@/features/payments/api/use-payments-matrix'
 import type { MesasData } from '../api/use-mesas'
 import { getMesaVoucherUrl, registerMesaPayment, validateMesaVoucher, VOUCHER_TYPES } from '../api/mesa-vouchers'
@@ -53,8 +54,8 @@ export function MesaFamilyPanel({ profileId, matrix, data, busy, onAction, onLoc
   const seats = data.asientos.filter((item) => item.perfil_id === profileId)
   const paid = totals.totalDebt <= 0
   const minimumExtras = Math.ceil(Number(mesa.abonado_extras) / 40)
-  const progress = Math.min(100, totals.totalExpected > 0 ? totals.totalPaid / totals.totalExpected * 100 : 0)
-  const pending = Number(mesa.saldo_extras)
+  const progress = Math.min(100, totals.totalExpected > 0 ? (totals.totalExpected - totals.totalDebt) / totals.totalExpected * 100 : 0)
+  const pending = totals.extrasDebt
   const amountNumber = Number(amount)
   const validAmount = Number.isFinite(amountNumber) && amountNumber > 0 && amountNumber <= pending
   const assignedTable = data.objetos.find((object) => object.perfil_id === profileId)
@@ -87,6 +88,8 @@ export function MesaFamilyPanel({ profileId, matrix, data, busy, onAction, onLoc
       <dl className="flex flex-col gap-2 rounded-lg bg-muted/30 p-3 text-xs tabular-nums">
         <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Promoción abonada</dt><dd>{formatMoney(totals.promotionPaid)} / {formatMoney(totals.promotionExpected)}</dd></div>
         <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Extras abonados</dt><dd>{formatMoney(totals.extrasPaid)} / {formatMoney(totals.extrasExpected)}</dd></div>
+        {totals.extrasApplied > 0 && <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Excedente aplicado a extras</dt><dd>{formatMoney(totals.extrasApplied)}</dd></div>}
+        {totals.refundable > 0 && <div className="flex justify-between gap-3 text-event-transfer"><dt>Por devolver</dt><dd className="font-semibold">{formatMoney(totals.refundable)}</dd></div>}
       </dl>
       <div className="flex flex-col gap-2">
         <h3 className="mb-1 text-xs font-medium text-muted-foreground">Gestionar esta familia</h3>
@@ -95,7 +98,7 @@ export function MesaFamilyPanel({ profileId, matrix, data, busy, onAction, onLoc
         </MesaActionDrawer>
         {assignedTable && <MesaActionDrawer title="Asignación de mesa" description={assignedTable.nombre + ' · cambiar o dejar libre'} icon={UsersIcon} tone="neutral" open={action === 'asignacion'} onOpenChange={(open) => setAction(open ? 'asignacion' : null)}>
           <p className="text-sm text-muted-foreground">Cambia la familia que ocupa esta mesa. Los pagos y extras siempre permanecen con cada persona.</p>
-          <MesaAssignmentControl key={assignedTable.version} object={assignedTable} objects={data.objetos} profiles={matrix.perfilesInscritos} busy={busy} onAction={onAction} />
+          <MesaAssignmentControl key={assignedTable.version} object={assignedTable} objects={data.objetos} profiles={matrix.perfilesInscritos} paymentOrder={matrix.paymentOrder} busy={busy} onAction={onAction} />
         </MesaActionDrawer>}
         <MesaActionDrawer title="Extras y asientos" description={mesa.extras_usados + ' registrados · ' + mesa.disponibles + ' cupos libres'} icon={ArmchairIcon} tone="extra" open={action === 'extras'} onOpenChange={(open) => {
           if (open) { setExtras(mesa.extras_usados); setExtrasVersion(mesa.version) }
@@ -150,8 +153,11 @@ export function MesaFamilyPanel({ profileId, matrix, data, busy, onAction, onLoc
           if (open && !amount) setAmount(pending > 0 ? pending.toFixed(2) : '')
           setAction(open ? 'abono' : null)
         }}>
+          {matrix.closingReady && profile.activo && (totals.extrasAssignable > 0 || totals.extrasAssigned > 0) && (
+            <ApplyExtrasCredit profileId={profileId} totals={totals} />
+          )}
           <p className="text-sm text-muted-foreground">Registra un pago total o parcial de los invitados adicionales. Este pago reduce únicamente el saldo de extras.</p>
-          <div className="flex justify-between rounded-xl border bg-muted/30 p-4"><span className="text-sm">Pendiente de extras</span><strong className="tabular-nums text-event-extra">{formatMoney(mesa.saldo_extras)}</strong></div>
+          <div className="flex justify-between rounded-xl border bg-muted/30 p-4"><span className="text-sm">Pendiente de extras</span><strong className="tabular-nums text-event-extra">{formatMoney(pending)}</strong></div>
           <form className="flex flex-col gap-5" onSubmit={async (event) => {
             event.preventDefault()
             if (!validAmount) return

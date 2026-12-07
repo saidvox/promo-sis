@@ -4,28 +4,29 @@ import { ArmchairIcon, RefreshCwIcon, UsersIcon, XIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Checkbox } from '@/components/ui/checkbox'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
-import { supabase } from '@/lib/supabase/client'
-import { useIsMobile } from '@/hooks/use-mobile'
 import { useAuth } from '@/hooks/use-auth'
 import { createMesaPermissions, MesaPermissionsContext } from '@/features/mesas/utils/mesa-permissions'
 import { usePaymentsMatrix, type MatrixData } from '@/features/payments/api/use-payments-matrix'
+import { comparePaymentPriority } from '@/features/payments/utils/payment-order'
 import { formatMoney } from '@/features/payments/utils/participant-totals'
-import { refreshMesas, saveSalonObject, useMesas, type MesasData } from '@/features/mesas/api/use-mesas'
+import { refreshMesas, useMesas, type MesasData } from '@/features/mesas/api/use-mesas'
 import { SalonCanvas } from '@/features/mesas/components/salon-canvas'
-import { ParticipantPicker } from '@/features/mesas/components/participant-picker'
 import { MesaDetailDrawer } from '@/features/mesas/components/mesa-detail-drawer'
 import { MesasParticipantsTable } from '@/features/mesas/components/mesas-participants-table'
-import { MesasAssignmentBoard } from '@/features/mesas/components/mesas-assignment-board'
 import { sortParticipants } from '@/features/mesas/utils/participant-order'
 import { activeSalonLayout } from '@/features/mesas/utils/active-salon-layout'
 import type { MesaAction } from '@/features/mesas/components/mesa-family-panel'
 import type { SalonViewport, SalonFocus } from '@/features/mesas/utils/salon-geometry'
-import type { SalonObjeto } from '@/types/mesas.types'
 
+const balanceOrders = [
+  { value: 'priority', label: 'Pagaron primero' },
+  { value: 'ranked', label: 'Solo con puesto' },
+  { value: 'name', label: 'Por nombre' },
+] as const
 export function MesasPage() {
   const { data, error, isLoading, mutate } = useMesas()
   const { data: matrix, error: matrixError } = usePaymentsMatrix(60_000)
@@ -41,11 +42,9 @@ export function MesasPage() {
 function MesasWorkspace({ data, matrix, onRefresh }: {
   data: MesasData; matrix: MatrixData; onRefresh: () => Promise<MesasData | undefined>
 }) {
-  const mobile = useIsMobile()
   const { session } = useAuth()
   const permissions = useMemo(() => createMesaPermissions(data.cuentas, session?.user.id), [data.cuentas, session?.user.id])
-  const [requestedView, setView] = useState('plano')
-  const view = mobile && requestedView === 'plano' ? 'asignacion' : requestedView
+  const [view, setView] = useState('plano')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -54,8 +53,16 @@ function MesasWorkspace({ data, matrix, onRefresh }: {
   const [viewport, setViewport] = useState<SalonViewport>({ x: 20, y: 20, scale: 0.2 })
   const [busy, setBusy] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
-  const [showInactive, setShowInactive] = useState(false)
-  const profiles = useMemo(() => sortParticipants(matrix.perfilesInscritos.filter((profile) => showInactive || profile.activo)), [matrix.perfilesInscritos, showInactive])
+  const [balanceOrder, setBalanceOrder] = useState<typeof balanceOrders[number]['value']>('priority')
+  const profiles = useMemo(() => sortParticipants(matrix.perfilesInscritos.filter((profile) => profile.activo && profile.inscrito)), [matrix.perfilesInscritos])
+  const balanceProfiles = useMemo(() => {
+    const visible = balanceOrder === 'ranked'
+      ? profiles.filter((profile) => matrix.paymentOrder[profile.id]?.rank != null)
+      : [...profiles]
+    return visible.sort((a, b) => balanceOrder === 'name'
+      ? a.nombre_completo.localeCompare(b.nombre_completo, 'es')
+      : comparePaymentPriority(a, b, matrix.paymentOrder))
+  }, [balanceOrder, matrix.paymentOrder, profiles])
   const visibleObjects = useMemo(() => {
     const ids = new Set(matrix.perfilesInscritos.filter(profile => profile.activo && profile.inscrito).map(profile => profile.id))
     return activeSalonLayout(data.objetos, ids, data.asientos)
@@ -92,22 +99,12 @@ function MesasWorkspace({ data, matrix, onRefresh }: {
     } finally { setBusy(false) }
   }, [onRefresh])
 
-  const saveObject = async (object: SalonObjeto) => {
-    setBusy(true)
-    try { await saveSalonObject(object); toast.success('Plano guardado') }
-    catch (saveError) {
-      toast.error(saveError instanceof Error ? saveError.message : 'No se pudo guardar la posición')
-      await onRefresh()
-    } finally { setBusy(false) }
-  }
-
   const handleFocused = useCallback(() => { setFocus(null); setDrawerOpen(true) }, [])
 
   const locateObject = (objectId: string) => {
-    setDrawerOpen(mobile)
+    setDrawerOpen(false)
     setSelectedProfileId(null)
     setSelectedId(objectId)
-    if (mobile) { setFocus(null); return }
     setView('plano')
     focusRequest.current++
     setFocus({ id: objectId, request: focusRequest.current })
@@ -115,13 +112,12 @@ function MesasWorkspace({ data, matrix, onRefresh }: {
 
   const locateProfile = (profileId: string) => {
     const object = data.objetos.find((item) => item.perfil_id === profileId)
-    if (!object || !visibleObjects.some(item => item.id === object.id)) { setView('asignacion'); toast.info('Para aparecer en el plano, el participante debe estar activo e inscrito.'); return }
+    if (!object || !visibleObjects.some(item => item.id === object.id)) return
     locateObject(object.id)
   }
 
   const openProfile = (profileId: string) => {
     const object = data.objetos.find((item) => item.perfil_id === profileId)
-    if (view === 'plano' && object && visibleObjects.some(item => item.id === object.id)) { locateObject(object.id); return }
     setSelectedId(object?.id ?? null)
     setSelectedProfileId(object ? null : profileId)
     setDrawerOpen(true)
@@ -137,7 +133,8 @@ function MesasWorkspace({ data, matrix, onRefresh }: {
   const extraTables = visibleObjects.filter((object) => object.tipo === 'mesa_extras').length
   const extraGuests = summaries.reduce((sum, mesa) => sum + mesa.extras_usados, 0)
   const extraDebt = summaries.reduce((sum, mesa) => sum + Number(mesa.saldo_extras), 0)
-  const assignedFamilies = visibleObjects.filter((object) => object.tipo === 'mesa_familiar' && object.perfil_id).length
+  const assignedProfiles = new Set(visibleObjects.flatMap((object) => object.tipo === 'mesa_familiar' && object.perfil_id ? [object.perfil_id] : []))
+  const assignedFamilies = assignedProfiles.size
 
   const workspace = (
     <section data-mesas-fullscreen={fullscreen || undefined} className={cn(
@@ -159,37 +156,34 @@ function MesasWorkspace({ data, matrix, onRefresh }: {
         <div className="flex flex-wrap items-center gap-3">
           {fullscreen && <span className="hidden items-center gap-2 text-sm font-semibold lg:flex"><ArmchairIcon className="size-4" />Mesas</span>}
           <Tabs value={view} onValueChange={(value) => setView(String(value))}>
-            <TabsList>{!mobile && <TabsTrigger value="plano" aria-label="Plano del salón">Plano del salón</TabsTrigger>}<TabsTrigger value="lista" aria-label="Participantes y saldos"><span className="sm:hidden">Saldos</span><span className="hidden sm:inline">Participantes y saldos</span></TabsTrigger><TabsTrigger value="asignacion">Asignar mesas</TabsTrigger></TabsList>
+            <TabsList><TabsTrigger value="plano">Plano del salón</TabsTrigger><TabsTrigger value="lista" aria-label="Participantes y saldos"><span className="sm:hidden">Saldos</span><span className="hidden sm:inline">Participantes y saldos</span></TabsTrigger></TabsList>
           </Tabs>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <Checkbox id="mesas-inactivos" checked={showInactive} onCheckedChange={setShowInactive} />
-            <label htmlFor="mesas-inactivos" className="cursor-pointer text-xs text-muted-foreground">Incluir inactivos</label>
-          </div>
-          <ParticipantPicker profiles={profiles} value={selected?.perfil_id ?? undefined} onSelect={openProfile} label="Buscar participante" />
-          <Button variant="outline" size="icon-sm" disabled={busy} onClick={() => { void refreshMesas() }} aria-label="Actualizar mesas"><RefreshCwIcon /></Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {view === 'lista' && (
+            <Select items={balanceOrders} value={balanceOrder} onValueChange={(value) => { if (value) setBalanceOrder(value) }}>
+              <SelectTrigger aria-label="Ordenar participantes de Mesas"><SelectValue /></SelectTrigger>
+              <SelectContent><SelectGroup>{balanceOrders.map((option) =>
+                <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>,
+              )}</SelectGroup></SelectContent>
+            </Select>
+          )}
           {fullscreen && view !== 'plano' && <Button variant="ghost" size="icon-sm" onClick={() => setFullscreen(false)} aria-label="Salir de pantalla completa"><XIcon /></Button>}
         </div>
       </div>
       {view === 'plano' ? (
-        <div className={cn('flex min-h-0 flex-col', fullscreen ? 'flex-1' : 'h-[calc(100dvh-230px)] min-h-[480px]')}>
-          <SalonCanvas objects={visibleObjects} seats={data.asientos} guests={data.invitados} profiles={profiles} selectedId={selected?.id ?? null}
+        <div className={cn('flex min-h-0 flex-col', fullscreen ? 'flex-1' : 'h-[calc(100dvh-230px)] min-h-[420px] sm:min-h-[480px]')}>
+          <SalonCanvas objects={visibleObjects} seats={data.asientos} guests={data.invitados} profiles={profiles} paymentOrder={matrix.paymentOrder} selectedId={selected?.id ?? null}
             onSelect={(id) => { setSelectedProfileId(null); setSelectedId(id); setDrawerOpen(Boolean(id)) }}
             focus={focus} onFocused={handleFocused}
             viewport={viewport} setViewport={setViewport} expanded={fullscreen}
-            busy={busy} onRestore={() => onAction(() => supabase.rpc('restaurar_distribucion_salon'), 'Distribución simétrica restaurada')}
+            busy={busy}
             onFullscreen={() => setFullscreen((value) => !value)} />
-        </div>
-      ) : view === 'asignacion' ? (
-        <div className={cn('flex min-h-0 flex-col', fullscreen && 'flex-1 overflow-hidden p-3')}>
-          {mobile && <p className="mb-3 text-xs text-muted-foreground">Asigna las familias desde aquí. El plano de consulta está disponible en escritorio.</p>}
-          <MesasAssignmentBoard objects={visibleObjects} profiles={profiles.filter(profile => profile.activo && profile.inscrito)} busy={busy} onAction={onAction} onLocate={locateObject} mobile={mobile} />
         </div>
       ) : (
         <div className={cn('flex min-h-0 flex-col gap-3', fullscreen ? 'flex-1 overflow-hidden p-3' : '')}>
-          <p className="text-xs text-muted-foreground">Primero el comité, con colores según su rol; después los alumnos, en blanco y negro. Las etiquetas indican el estado de sus pagos.</p>
-          <MesasParticipantsTable profiles={profiles} matrix={matrix} summaries={data.resumen} onDetail={openProfile} onLocate={locateProfile} />
+          <MesasParticipantsTable profiles={balanceProfiles} matrix={matrix} summaries={data.resumen}
+            assignedProfiles={assignedProfiles} sortedByPayment={balanceOrder !== 'name'} onDetail={openProfile} onLocate={locateProfile} />
         </div>
       )}
     </section>
@@ -198,6 +192,6 @@ function MesasWorkspace({ data, matrix, onRefresh }: {
   return <MesaPermissionsContext.Provider value={permissions}>
     {fullscreen ? createPortal(workspace, document.body) : workspace}
     <MesaDetailDrawer object={selected} open={drawerOpen} onOpenChange={setDrawerOpen}
-      matrix={matrix} data={data} busy={busy} onAction={onAction} onSave={saveObject} onLocateObject={locateObject} />
+      matrix={matrix} data={data} busy={busy} onAction={onAction} onLocateObject={locateObject} />
   </MesaPermissionsContext.Provider>
 }

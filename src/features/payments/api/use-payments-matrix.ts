@@ -1,7 +1,10 @@
 import useSWR from 'swr'
+import { buildPaymentOrder, type PaymentPriority } from '../utils/payment-order'
+import { balancesFromExistingPayments, fetchClosingSnapshot, fetchExistingExtraCosts } from './closing-balances'
 import { supabase } from '@/lib/supabase/client'
 import type { Database } from '@/types/database.types'
-import type { MesaResumen } from '@/types/mesas.types'
+import type { MesaAbono } from '@/types/mesas.types'
+import type { PromotionClosingBalance, PromotionClosingPayment } from '@/types/promotion-closing.types'
 
 type PerfilRow = Pick<Database['public']['Tables']['perfiles']['Row'], 'id' | 'nombre_completo' | 'dni' | 'rol' | 'codigo_u' | 'activo'> & { inscrito?: boolean }
 type CuotaRow = Pick<Database['public']['Tables']['config_cuotas']['Row'], 'id' | 'mes_nombre' | 'monto' | 'fecha_vencimiento'>
@@ -15,13 +18,6 @@ export type PaymentMovement = Database['public']['Tables']['pago_movimientos']['
   actividades?: { nombre: string } | null
 }
 
-export const MESES_DEL_ANO = [
-  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 
-  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
-] as const
-
-export type MesAno = typeof MESES_DEL_ANO[number]
-
 export type MatrixData = {
   perfilesInscritos: PerfilRow[]
   // js-index-maps: Mapa para verificar rápidamente si el mes tiene una cuota configurada.
@@ -29,10 +25,12 @@ export type MatrixData = {
   // js-index-maps: Hash Map O(1) cruzando perfilId-cuotaId
   pagosMap: Record<string, PagoRow> 
   paymentMovementsMap: Record<string, PaymentMovement[]>
-  // js-index-maps: Mapa de inscripciones (perfilId -> monto) para tratar Enero como Inscripción
-  inscripcionesMap: Record<string, number>
   inscripcionesDetailMap: Record<string, InscripcionLiteRow>
-  mesasMap: Record<string, MesaResumen>
+  closingBalances: Record<string, PromotionClosingBalance>
+  closingPayments: PromotionClosingPayment[]
+  closingReady: boolean
+  paymentOrder: Record<string, PaymentPriority>
+  extrasPayments: MesaAbono[]
 }
 
 function buildQuotasMap(quotas: CuotaRow[]) {
@@ -64,16 +62,14 @@ function buildMovementsMap(movements: PaymentMovement[]) {
   return movementsMap
 }
 
-function buildEnrollmentMaps(enrollments: InscripcionLiteRow[]) {
-  const enrollmentAmounts: Record<string, number> = {}
+function buildEnrollmentDetails(enrollments: InscripcionLiteRow[]) {
   const enrollmentDetails: Record<string, InscripcionLiteRow> = {}
   for (const enrollment of enrollments) {
     if (enrollment.perfil_id) {
-      enrollmentAmounts[enrollment.perfil_id] = enrollment.monto || 100
       enrollmentDetails[enrollment.perfil_id] = enrollment
     }
   }
-  return { enrollmentAmounts, enrollmentDetails }
+  return enrollmentDetails
 }
 
 /**
@@ -84,7 +80,7 @@ function buildEnrollmentMaps(enrollments: InscripcionLiteRow[]) {
  */
 export const usePaymentsMatrix = (refreshInterval = 0) => {
   const fetcher = async (): Promise<MatrixData> => {
-    const [perfilesResult, inscripcionesResult, cuotasResult, pagosResult, movementsResult, mesasResult] = await Promise.all([
+    const [perfilesResult, inscripcionesResult, cuotasResult, pagosResult, movementsResult, closing, extrasPayments] = await Promise.all([
       supabase
         .from('perfiles')
         .select('id, nombre_completo, dni, rol, codigo_u, activo')
@@ -97,8 +93,7 @@ export const usePaymentsMatrix = (refreshInterval = 0) => {
         
       supabase
         .from('config_cuotas')
-        .select('id, mes_nombre, monto, fecha_vencimiento')
-        .eq('activo', true),
+        .select('id, mes_nombre, monto, fecha_vencimiento'),
 
       supabase
         .from('pagos')
@@ -108,7 +103,8 @@ export const usePaymentsMatrix = (refreshInterval = 0) => {
         .from('pago_movimientos')
         .select('*, actividades(nombre)')
         .order('created_at', { ascending: true }),
-      supabase.from('mesas_resumen').select('*'),
+      fetchClosingSnapshot(),
+      supabase.from('mesa_abonos').select('*').order('created_at', { ascending: false }),
     ])
 
     if (perfilesResult.error) throw perfilesResult.error
@@ -116,7 +112,7 @@ export const usePaymentsMatrix = (refreshInterval = 0) => {
     if (cuotasResult.error) throw cuotasResult.error
     if (pagosResult.error) throw pagosResult.error
     if (movementsResult.error) throw movementsResult.error
-    if (mesasResult.error) throw mesasResult.error
+    if (extrasPayments.error) throw extrasPayments.error
 
     // Incluye participantes pendientes de inscripción para que puedan registrar su pago.
     const perfilesInscritos = perfilesResult.data as PerfilRow[]
@@ -129,17 +125,33 @@ export const usePaymentsMatrix = (refreshInterval = 0) => {
     const cuotasPorMes = buildQuotasMap(cuotasArray)
     const pagosMap = buildPaymentsMap(pagosArray)
     const paymentMovementsMap = buildMovementsMap(movementsArray)
-    const { enrollmentAmounts: inscripcionesMap, enrollmentDetails: inscripcionesDetailMap } =
-      buildEnrollmentMaps(inscripciones)
+    const inscripcionesDetailMap =
+      buildEnrollmentDetails(inscripciones)
 
-    const mesasMap = Object.fromEntries((mesasResult.data ?? []).map((mesa) => [mesa.perfil_id, mesa]))
-    return { perfilesInscritos: perfilesInscritos.map(profile => ({...profile, inscrito: Boolean(inscripcionesDetailMap[profile.id])})), cuotasPorMes, pagosMap, paymentMovementsMap, inscripcionesMap, inscripcionesDetailMap, mesasMap }
+    const balances = closing?.balances ?? balancesFromExistingPayments(perfilesInscritos, [
+      ...inscripciones.map(({ perfil_id, monto }) => ({ perfil_id, amount: monto })),
+      ...pagosArray.filter((payment) => payment.estado !== 'Rechazado')
+        .map(({ perfil_id, monto_pagado }) => ({ perfil_id, amount: monto_pagado })),
+    ], await fetchExistingExtraCosts())
+    const closingBalances = Object.fromEntries(balances.map((balance) => [balance.perfil_id, balance]))
+    const matrix = {
+      perfilesInscritos: perfilesInscritos.map((profile) => ({ ...profile, inscrito: Boolean(inscripcionesDetailMap[profile.id]) })),
+      cuotasPorMes,
+      pagosMap,
+      paymentMovementsMap,
+      inscripcionesDetailMap,
+      closingBalances,
+      closingPayments: closing?.payments ?? [],
+      closingReady: closing !== null,
+      extrasPayments: extrasPayments.data,
+    }
+    return { ...matrix, paymentOrder: buildPaymentOrder(matrix) }
   }
 
   const { data, error, isLoading, mutate } = useSWR<MatrixData, Error>(
     'api/payments-matrix',
     fetcher,
-    { refreshInterval }
+    { refreshInterval, ...(refreshInterval > 0 && { revalidateOnFocus: true, revalidateIfStale: true }) }
   )
 
   return { data, error, isLoading, mutate }

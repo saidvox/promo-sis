@@ -4,11 +4,12 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import type { MatrixData } from '@/features/payments/api/use-payments-matrix'
+import { comparePaymentPriority, type PaymentPriority } from '@/features/payments/utils/payment-order'
 import { familyColor, isCommittee } from '../utils/salon-geometry'
 import { sortParticipants } from '../utils/participant-order'
 import { cn } from '@/lib/utils'
 
-export function ParticipantPicker({ profiles, value, onSelect, disabled, label = 'Buscar participante…', className, details, disabledIds = [] }: {
+export function ParticipantPicker({ profiles, value, onSelect, disabled, label = 'Buscar participante…', className, details, paymentOrder, disabledIds = [] }: {
   profiles: MatrixData['perfilesInscritos']
   value?: string
   onSelect: (id: string) => void
@@ -16,10 +17,23 @@ export function ParticipantPicker({ profiles, value, onSelect, disabled, label =
   label?: string
   className?: string
   details?: Record<string, string>
+  paymentOrder?: Readonly<Record<string, PaymentPriority>>
   disabledIds?: string[]
 }) {
   const [open, setOpen] = useState(false)
   const selected = profiles.find((profile) => profile.id === value)
+  const sorted = paymentOrder
+    ? [...profiles].sort((a, b) => comparePaymentPriority(a, b, paymentOrder))
+    : sortParticipants(profiles)
+  const groups = paymentOrder
+    ? [
+      { title: 'Prioridad por pago', members: sorted.filter((profile) => paymentOrder[profile.id]?.rank != null) },
+      { title: 'Sin puesto', members: sorted.filter((profile) => paymentOrder[profile.id]?.rank == null) },
+    ]
+    : [
+      { title: 'Comité', members: sorted.filter((profile) => isCommittee(profile.rol)) },
+      { title: 'Alumnos', members: sorted.filter((profile) => !isCommittee(profile.rol)) },
+    ]
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger render={<Button variant="outline" disabled={disabled} className={cn('w-full justify-between sm:w-72', className)} role="combobox" aria-expanded={open} aria-label={label} />}>
@@ -34,8 +48,8 @@ export function ParticipantPicker({ profiles, value, onSelect, disabled, label =
           <CommandInput placeholder="Escribe nombre o código…" aria-label="Filtrar participantes" />
           <CommandList className="max-h-64">
             <CommandEmpty>No se encontraron participantes.</CommandEmpty>
-            {[true, false].map((committee) => <CommandGroup key={String(committee)} heading={committee ? 'Comité' : 'Alumnos'}>
-              {sortParticipants(profiles).filter((profile) => isCommittee(profile.rol) === committee).map((profile) => (
+            {groups.filter((group) => group.members.length > 0).map(({ title, members }) => <CommandGroup key={title} heading={title}>
+              {members.map((profile) => (
                 <CommandItem key={profile.id} value={`${profile.nombre_completo} ${profile.codigo_u}`} disabled={disabledIds.includes(profile.id)} data-checked={profile.id === value} onSelect={() => {
                   setOpen(false)
                   onSelect(profile.id)
@@ -45,6 +59,7 @@ export function ParticipantPicker({ profiles, value, onSelect, disabled, label =
                     <span className="truncate text-xs font-medium">{profile.nombre_completo}</span>
                     <span className="text-[10px] text-muted-foreground">{profile.codigo_u} · {profile.rol ?? 'Alumno'}{details?.[profile.id] ? ' · ' + details[profile.id] : ''}</span>
                   </span>
+                  {paymentOrder?.[profile.id]?.rank != null && <span className="shrink-0 text-xs font-medium tabular-nums" aria-label={'Puesto ' + paymentOrder[profile.id].rank}>#{paymentOrder[profile.id].rank}</span>}
                   {disabledIds.includes(profile.id) && <LockKeyholeIcon className="shrink-0 text-muted-foreground" aria-label="Elección protegida" />}
                 </CommandItem>
               ))}
