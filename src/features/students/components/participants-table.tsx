@@ -30,6 +30,7 @@ import { useStudents, type Perfil } from '@/features/students/api/use-students'
 import { getRoleColor } from '@/features/students/utils/get-role-color'
 import { recordAuditEvent } from '@/features/audit/api/audit-events'
 import { toAuditJson } from '@/features/audit/utils/audit-format'
+import { useModulePermissions } from '@/hooks/use-permissions'
 const CreateParticipantDialog = lazy(() => import('./create-participant-dialog').then(m => ({ default: m.CreateParticipantDialog })))
 const EditParticipantDialog = lazy(() => import('./edit-participant-dialog').then(m => ({ default: m.EditParticipantDialog })))
 const FamilyGuestsDrawer = lazy(() => import('@/features/mesas/components/family-guests-drawer').then(m => ({ default: m.FamilyGuestsDrawer })))
@@ -49,6 +50,7 @@ export function ParticipantsTable() {
   const [searchQuery, setSearchQuery] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
   const [participantToDelete, setParticipantToDelete] = useState<Perfil | null>(null)
+  const { canCreate, canEdit, canDelete } = useModulePermissions('students')
   const [isDeleting, setIsDeleting] = useState(false)
   const [guestProfile, setGuestProfile] = useState<Perfil | null>(null)
   const [guestsOpen, setGuestsOpen] = useState(false)
@@ -166,7 +168,7 @@ export function ParticipantsTable() {
             />
           </div>
         </div>
-        <CreateParticipantDialog className="w-full lg:w-auto" />
+        {canCreate && <CreateParticipantDialog className="w-full lg:w-auto" />}
       </div>
 
       {/* MOBILE Card View (hidden on sm+) */}
@@ -217,17 +219,18 @@ export function ParticipantsTable() {
               {/* Actions */}
               <div className="flex items-center gap-1 pt-1 border-t border-border/40">
                 <Button variant="outline" size="sm" onClick={() => { setGuestProfile(participant); setGuestsOpen(true) }}><UsersIcon data-icon="inline-start" />Invitados</Button>
-                <Suspense>
+                {canEdit && <Suspense>
                   <EditParticipantDialog participant={participant} />
-                </Suspense>
-                <Button
+                </Suspense>}
+                {canDelete && <Button
                   variant="ghost"
                   size="icon"
                   className="h-8 w-8 hover:bg-destructive/10 hover:text-destructive"
                   onClick={() => setParticipantToDelete(participant)}
+                  aria-label={'Eliminar ' + participant.nombre_completo}
                 >
                   <Trash2Icon className="h-3.5 w-3.5" />
-                </Button>
+                </Button>}
               </div>
             </div>
           ))
@@ -298,17 +301,18 @@ export function ParticipantsTable() {
                   </TableCell>
                   <TableCell className="text-right flex items-center justify-end gap-1">
                     <Button variant="outline" size="sm" onClick={() => { setGuestProfile(participant); setGuestsOpen(true) }} aria-label={'Familia e invitados de ' + participant.nombre_completo}><UsersIcon data-icon="inline-start" />Invitados</Button>
-                    <Suspense>
+                    {canEdit && <Suspense>
                       <EditParticipantDialog participant={participant} />
-                    </Suspense>
-                    <Button 
+                    </Suspense>}
+                    {canDelete && <Button 
                       variant="ghost" 
                       size="icon" 
                       className="h-8 w-8 hover:bg-destructive/10 hover:text-destructive"
                       onClick={() => setParticipantToDelete(participant)}
+                      aria-label={'Eliminar ' + participant.nombre_completo}
                     >
                       <Trash2Icon className="h-3.5 w-3.5" />
-                    </Button>
+                    </Button>}
                   </TableCell>
                 </TableRow>
               ))

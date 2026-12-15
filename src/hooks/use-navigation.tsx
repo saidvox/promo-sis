@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
 
-export type PageView = "dashboard" | "students" | "payments" | "expenses" | "activities" | "settings" | "audit" | "mesas"
+export type PageView = "dashboard" | "students" | "payments" | "expenses" | "activities" | "settings" | "audit" | "mesas" | "permissions"
 
 interface NavigationContextType {
   currentPage: PageView
@@ -18,6 +18,7 @@ const VALID_PAGES = new Set<PageView>([
   "settings",
   "audit",
   "mesas",
+  "permissions",
 ])
 
 function getPageFromHash(hash: string): PageView {

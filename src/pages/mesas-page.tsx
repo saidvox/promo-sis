@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArmchairIcon, RefreshCwIcon, UsersIcon, XIcon } from 'lucide-react'
+import { ArmchairIcon, EyeIcon, RefreshCwIcon, UsersIcon, XIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -8,8 +8,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
-import { useAuth } from '@/hooks/use-auth'
-import { createMesaPermissions, MesaPermissionsContext } from '@/features/mesas/utils/mesa-permissions'
+import { useMesaPermissions } from '@/features/mesas/utils/mesa-permissions'
 import { usePaymentsMatrix, type MatrixData } from '@/features/payments/api/use-payments-matrix'
 import { comparePaymentPriority } from '@/features/payments/utils/payment-order'
 import { formatMoney } from '@/features/payments/utils/participant-totals'
@@ -42,8 +41,7 @@ export function MesasPage() {
 function MesasWorkspace({ data, matrix, onRefresh }: {
   data: MesasData; matrix: MatrixData; onRefresh: () => Promise<MesasData | undefined>
 }) {
-  const { session } = useAuth()
-  const permissions = useMemo(() => createMesaPermissions(data.cuentas, session?.user.id), [data.cuentas, session?.user.id])
+  const { readOnly } = useMesaPermissions()
   const [view, setView] = useState('plano')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null)
@@ -150,6 +148,7 @@ function MesasWorkspace({ data, matrix, onRefresh }: {
           <Badge variant="secondary"><UsersIcon />{assignedFamilies} / {activeIds.size} familias ubicadas</Badge>
           <Badge variant="outline"><ArmchairIcon />{extraTables} mesas compartidas</Badge>
           <Badge variant="outline" className="border-event-extra/25 text-event-extra">{extraGuests} extras · {formatMoney(extraDebt)} pendiente</Badge>
+          {readOnly && <Badge variant="outline"><EyeIcon />Solo lectura</Badge>}
         </div>
       </header>}
       <div className={cn('flex shrink-0 flex-wrap items-center justify-between gap-3', fullscreen && 'border-b px-3 py-2')}>
@@ -189,9 +188,9 @@ function MesasWorkspace({ data, matrix, onRefresh }: {
     </section>
   )
 
-  return <MesaPermissionsContext.Provider value={permissions}>
+  return <>
     {fullscreen ? createPortal(workspace, document.body) : workspace}
     <MesaDetailDrawer object={selected} open={drawerOpen} onOpenChange={setDrawerOpen}
       matrix={matrix} data={data} busy={busy} onAction={onAction} onLocateObject={locateObject} />
-  </MesaPermissionsContext.Provider>
+  </>
 }

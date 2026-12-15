@@ -20,6 +20,7 @@ import { QuantityStepper } from './quantity-stepper'
 import { ParticipantPicker } from './participant-picker'
 import { MesaAssignmentControl } from './mesa-assignment-control'
 import { FamilyGuestsContent } from './family-guests-drawer'
+import { useMesaPermissions } from '../utils/mesa-permissions'
 import { cn } from '@/lib/utils'
 
 export type MesaAction = (operation: () => PromiseLike<{ error: { message: string } | null }>, message: string) => Promise<boolean>
@@ -33,6 +34,7 @@ export function MesaFamilyPanel({ profileId, matrix, data, busy, onAction, onLoc
   const mesa = data.resumen.find((item) => item.perfil_id === profileId)!
   const profile = matrix.perfilesInscritos.find((item) => item.id === profileId)!
   const totals = getParticipantTotals(matrix, profileId)
+  const { readOnly } = useMesaPermissions()
   const [action, setAction] = useState<'extras' | 'cesion' | 'abono' | 'historial' | 'asignacion' | 'invitados' | null>(null)
   const [extras, setExtras] = useState(mesa.extras_usados)
   const [extrasVersion, setExtrasVersion] = useState(mesa.version)
@@ -92,7 +94,7 @@ export function MesaFamilyPanel({ profileId, matrix, data, busy, onAction, onLoc
         {totals.refundable > 0 && <div className="flex justify-between gap-3 text-event-transfer"><dt>Por devolver</dt><dd className="font-semibold">{formatMoney(totals.refundable)}</dd></div>}
       </dl>
       <div className="flex flex-col gap-2">
-        <h3 className="mb-1 text-xs font-medium text-muted-foreground">Gestionar esta familia</h3>
+        <h3 className="mb-1 text-xs font-medium text-muted-foreground">{readOnly ? 'Detalle de esta familia' : 'Gestionar esta familia'}</h3>
         <MesaActionDrawer title="Familia e invitados" description={'Nombres de sus 7 familiares y ' + mesa.extras_usados + ' extras'} icon={UsersIcon} tone="neutral" open={action === 'invitados'} onOpenChange={(open) => setAction(open ? 'invitados' : null)}>
           <FamilyGuestsContent profile={profile} open={action === 'invitados'} />
         </MesaActionDrawer>
@@ -105,7 +107,7 @@ export function MesaFamilyPanel({ profileId, matrix, data, busy, onAction, onLoc
           setAction(open ? 'extras' : null)
         }}>
           <div className="flex flex-wrap gap-2"><Badge variant="secondary">2 iniciales</Badge><Badge variant="outline" className="text-event-transfer">+{mesa.recibidos} recibidos</Badge><Badge variant="outline">−{mesa.cedidos} cedidos</Badge></div>
-          <form className="flex flex-col gap-5" onSubmit={async (event) => {
+          {readOnly ? <ReadOnlyNote /> : <form className="flex flex-col gap-5" onSubmit={async (event) => {
             event.preventDefault()
             const ok = await onAction(() => supabase.rpc('actualizar_mesa_evento', {
               p_perfil_id: profileId, p_version: extrasVersion, p_extras: extras, p_notas: mesa.notas,
@@ -120,7 +122,7 @@ export function MesaFamilyPanel({ profileId, matrix, data, busy, onAction, onLoc
             </div>
             <div className="flex items-center justify-between rounded-xl border border-event-extra/20 bg-event-extra/5 p-4"><span className="text-sm">Costo de los extras</span><strong className="text-xl tabular-nums text-event-extra">{formatMoney(extras * 40)}</strong></div>
             <Button type="submit" disabled={busy || !profile.activo || extras < minimumExtras || extras > mesa.cupos_extra}><SaveIcon data-icon="inline-start" />Guardar extras</Button>
-          </form>
+          </form>}
           <div className="flex flex-col gap-2">
             <h4 className="text-sm font-medium">Ubicación de sus adicionales</h4>
             <p className="text-xs text-muted-foreground">{assignedTable ? 'Al guardar, se eligen asientos cercanos a su mesa familiar. Selecciona una mesa para verla en el plano.' : 'Los extras se conservan con esta persona. Sus asientos se ubicarán cuando le asignes una mesa familiar.'}</p>
@@ -135,7 +137,7 @@ export function MesaFamilyPanel({ profileId, matrix, data, busy, onAction, onLoc
         }}>
           <p className="text-sm text-muted-foreground">Los cupos libres pasan a la familia que elijas. Esa familia pagará S/40 por cada extra que utilice.</p>
           <Badge variant="outline" className="w-fit border-event-transfer/25 text-event-transfer">{mesa.disponibles} cupos libres</Badge>
-          <form className="flex flex-col gap-5" onSubmit={async (event) => {
+          {readOnly ? <ReadOnlyNote /> : <form className="flex flex-col gap-5" onSubmit={async (event) => {
             event.preventDefault()
             const ok = await onAction(() => supabase.rpc('ceder_cupos_mesa', {
               p_id: transferId.current, p_origen: profileId, p_destino: recipient, p_cantidad: quantity,
@@ -147,18 +149,18 @@ export function MesaFamilyPanel({ profileId, matrix, data, busy, onAction, onLoc
               <Field><FieldLabel>Cantidad de cupos</FieldLabel><QuantityStepper value={quantity} min={mesa.disponibles > 0 ? 1 : 0} max={mesa.disponibles} onChange={setQuantity} disabled={busy || mesa.disponibles === 0} label="Cantidad de cupos" /></Field>
             </FieldGroup>
             <Button type="submit" disabled={busy || !recipient || quantity <= 0 || quantity > mesa.disponibles || !profile.activo}><ArrowRightLeftIcon data-icon="inline-start" />Confirmar cesión</Button>
-          </form>
+          </form>}
         </MesaActionDrawer>
         <MesaActionDrawer title="Pago de extras" description={pending > 0 ? formatMoney(pending) + ' pendiente en extras' : 'Extras sin saldo pendiente'} icon={BanknoteIcon} tone="paid" open={action === 'abono'} onOpenChange={(open) => {
           if (open && !amount) setAmount(pending > 0 ? pending.toFixed(2) : '')
           setAction(open ? 'abono' : null)
         }}>
-          {matrix.closingReady && profile.activo && (totals.extrasAssignable > 0 || totals.extrasAssigned > 0) && (
+          {!readOnly && matrix.closingReady && profile.activo && (totals.extrasAssignable > 0 || totals.extrasAssigned > 0) && (
             <ApplyExtrasCredit profileId={profileId} totals={totals} />
           )}
           <p className="text-sm text-muted-foreground">Registra un pago total o parcial de los invitados adicionales. Este pago reduce únicamente el saldo de extras.</p>
           <div className="flex justify-between rounded-xl border bg-muted/30 p-4"><span className="text-sm">Pendiente de extras</span><strong className="tabular-nums text-event-extra">{formatMoney(pending)}</strong></div>
-          <form className="flex flex-col gap-5" onSubmit={async (event) => {
+          {readOnly ? <ReadOnlyNote /> : <form className="flex flex-col gap-5" onSubmit={async (event) => {
             event.preventDefault()
             if (!validAmount) return
             const ok = await onAction(() => registerMesaPayment({
@@ -198,7 +200,7 @@ export function MesaFamilyPanel({ profileId, matrix, data, busy, onAction, onLoc
               </Field>
             </FieldGroup>
             <Button type="submit" disabled={busy || !validAmount}><BanknoteIcon data-icon="inline-start" />{busy ? 'Guardando pago…' : 'Registrar pago'}</Button>
-          </form>
+          </form>}
         </MesaActionDrawer>
         <MesaActionDrawer title="Historial de movimientos" description={payments.length + ' abonos · ' + transfers.length + ' cesiones'} icon={HistoryIcon} tone="neutral" open={action === 'historial'} onOpenChange={(open) => setAction(open ? 'historial' : null)}>
           <h4 className="text-sm font-semibold">Cesiones de cupos</h4>
@@ -208,7 +210,7 @@ export function MesaFamilyPanel({ profileId, matrix, data, busy, onAction, onLoc
             return <li key={transfer.id} className="flex items-start gap-3 rounded-xl border p-3 text-xs">
               <span className="mt-0.5 text-event-transfer">{sending ? <ArrowUpRightIcon className="size-4" /> : <ArrowDownLeftIcon className="size-4" />}</span>
               <div className="flex min-w-0 flex-1 flex-col gap-1"><span className="font-medium">{transfer.cantidad} cupos {sending ? 'a' : 'de'} {profiles.get(sending ? transfer.destino_id : transfer.origen_id)?.nombre_completo ?? 'Participante'}</span><span className="text-muted-foreground">{new Date(transfer.created_at).toLocaleDateString('es-PE')}</span>{transfer.anulada && <Badge variant="secondary" className="w-fit">Anulada</Badge>}</div>
-              {!transfer.anulada && <Button size="xs" variant="ghost" disabled={busy} onClick={() => setToAnnul({ type: 'cesion', id: transfer.id })}>Anular</Button>}
+              {!transfer.anulada && !readOnly && <Button size="xs" variant="ghost" disabled={busy} onClick={() => setToAnnul({ type: 'cesion', id: transfer.id })}>Anular</Button>}
             </li>
           })}</ul>
           <h4 className="text-sm font-semibold">Abonos de extras</h4>
@@ -223,7 +225,7 @@ export function MesaFamilyPanel({ profileId, matrix, data, busy, onAction, onLoc
                 finally { setLoadingVoucher(null) }
               }}><ImageIcon data-icon="inline-start" />Ver comprobante</Button>}
             </div>
-            {!payment.anulado && <Button variant="ghost" size="xs" disabled={busy} onClick={() => setToAnnul({ type: 'abono', id: payment.id })}>Anular</Button>}
+            {!payment.anulado && !readOnly && <Button variant="ghost" size="xs" disabled={busy} onClick={() => setToAnnul({ type: 'abono', id: payment.id })}>Anular</Button>}
           </li>)}</ul>
         </MesaActionDrawer>
       </div>
@@ -251,4 +253,8 @@ export function MesaFamilyPanel({ profileId, matrix, data, busy, onAction, onLoc
       </Dialog>
     </div>
   )
+}
+
+function ReadOnlyNote() {
+  return <p className="rounded-lg border bg-muted/30 p-3 text-xs text-muted-foreground">Solo lectura: no tienes permiso para gestionar las mesas.</p>
 }

@@ -4,6 +4,8 @@ import * as React from "react"
 
 import { NavMain } from "@/components/nav-main"
 import { useAuth } from "@/hooks/use-auth"
+import { usePermissions } from "@/hooks/use-permissions"
+import type { ModuleKey } from "@/types/permissions.types"
 import { NavUser } from "@/components/nav-user"
 import {
   Sidebar,
@@ -14,7 +16,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { LayoutDashboardIcon, UsersIcon, BanknoteIcon, TrendingDownIcon, SparklesIcon, Settings2Icon, CommandIcon, ArmchairIcon } from "lucide-react"
+import { LayoutDashboardIcon, UsersIcon, BanknoteIcon, TrendingDownIcon, SparklesIcon, Settings2Icon, CommandIcon, ArmchairIcon, ShieldCheckIcon } from "lucide-react"
 
 const data = {
 
@@ -59,6 +61,11 @@ const data = {
 }
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { session, profile } = useAuth()
+  const { can, isOwner } = usePermissions()
+  const items = [
+    ...data.navMain.filter((item) => can(item.url as ModuleKey, "ver")),
+    ...(isOwner ? [{ title: "Permisos", url: "permissions", icon: <ShieldCheckIcon /> }] : []),
+  ]
 
   const userData = {
     name: profile?.nombre_completo || "Usuario",
@@ -81,7 +88,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={data.navMain} />
+        <NavMain items={items} />
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={userData} />

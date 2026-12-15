@@ -3,6 +3,7 @@ import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { WalletIcon, BuildingIcon, PackageIcon, ClockIcon, Trash2Icon, PencilIcon, BanknoteIcon, HistoryIcon, EyeIcon } from 'lucide-react'
 import { useSWRConfig } from 'swr'
+import { useModulePermissions } from '@/hooks/use-permissions'
 import { supabase } from '@/lib/supabase/client'
 import { getErrorMessage } from '@/lib/error-utils'
 import { toast } from 'sonner'
@@ -80,6 +81,7 @@ function getPaymentStatusClass(totalPaid: number, isFullyPaid: boolean) {
 }
 
 export function ExpensesTable() {
+  const { canCreate, canEdit, canDelete } = useModulePermissions('expenses')
   const { data, isLoading, error } = useExpenses()
   const { mutate } = useSWRConfig()
 
@@ -233,7 +235,7 @@ export function ExpensesTable() {
           </TabsList>
         </Tabs>
 
-        <CreateExpenseDialog className="w-full sm:w-auto" />
+        {canCreate && <CreateExpenseDialog className="w-full sm:w-auto" />}
       </div>
 
       {/* MOBILE CARD VIEW */}
@@ -323,7 +325,7 @@ export function ExpensesTable() {
                   )}
                   {!isFullyPaid && (
                     <>
-                    <Button
+                    {canEdit && <Button
                       variant="ghost"
                       size="sm"
                       className="h-8 gap-1 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10 flex-1"
@@ -331,16 +333,16 @@ export function ExpensesTable() {
                     >
                       <BanknoteIcon className="h-3.5 w-3.5" />
                       Abonar
-                    </Button>
-                    <Button
+                    </Button>}
+                    {canEdit && <Button
                       variant="ghost"
                       size="icon"
                       className="h-8 w-8 hover:bg-muted"
                       onClick={() => setTimeout(() => setEditingEgreso(egreso), 50)}
                     >
                       <PencilIcon className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
+                    </Button>}
+                    {canDelete && <Button
                       variant="ghost"
                       size="icon"
                       className="h-8 w-8 hover:bg-destructive/10 hover:text-destructive"
@@ -353,7 +355,7 @@ export function ExpensesTable() {
                       }}
                     >
                       <Trash2Icon className="h-3.5 w-3.5" />
-                    </Button>
+                    </Button>}
                     </>
                   )}
                   {isFullyPaid && (
@@ -491,7 +493,7 @@ export function ExpensesTable() {
                         )}
                         {!isFullyPaid && (
                           <>
-                            <Button
+                            {canEdit && <Button
                               variant="ghost"
                               size="sm"
                               className="h-8 gap-1 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10"
@@ -499,16 +501,16 @@ export function ExpensesTable() {
                             >
                               <BanknoteIcon className="h-3.5 w-3.5" />
                               Abonar
-                            </Button>
-                            <Button
+                            </Button>}
+                            {canEdit && <Button
                               variant="ghost"
                               size="icon"
                               className="h-8 w-8 hover:bg-muted"
                               onClick={() => setTimeout(() => setEditingEgreso(egreso), 50)}
                             >
                               <PencilIcon className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
+                            </Button>}
+                            {canDelete && <Button
                               variant="ghost"
                               size="icon"
                               className="h-8 w-8 hover:bg-destructive/10 hover:text-destructive"
@@ -521,7 +523,7 @@ export function ExpensesTable() {
                               }}
                             >
                               <Trash2Icon className="h-3.5 w-3.5" />
-                            </Button>
+                            </Button>}
                           </>
                         )}
                         {isFullyPaid && !hasPayments && (

@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { usePaymentsMatrix } from '../api/use-payments-matrix'
+import { useModulePermissions } from '@/hooks/use-permissions'
 import { formatMoney, getParticipantTotals, PROMOTION_GOAL } from '../utils/participant-totals'
 import { comparePaymentPriority, type PaymentPriority } from '../utils/payment-order'
 import { formatPaymentDate } from '../utils/payment-date'
@@ -28,6 +29,7 @@ function normalize(value: string) {
 }
 
 export function PaymentsMatrix() {
+  const { canCreate: canCreatePayments, canEdit: canEditPayments } = useModulePermissions('payments')
   const { data, isLoading, error, mutate } = usePaymentsMatrix()
   const [search, setSearch] = useState('')
   const [order, setOrder] = useState('desc')
@@ -95,7 +97,7 @@ export function PaymentsMatrix() {
           {exporting ? <Loader2Icon className="motion-safe:animate-spin" data-icon="inline-start" /> : <DownloadIcon data-icon="inline-start" />}
           Descargar Excel
         </Button>
-        <Suspense><CreateInscripcionDialog /></Suspense>
+        {canCreatePayments && <Suspense><CreateInscripcionDialog /></Suspense>}
       </div>
     </div>
 
@@ -143,7 +145,7 @@ export function PaymentsMatrix() {
           {rows.length === 0 && <TableRow><TableCell colSpan={7} className="h-20 text-center text-muted-foreground">No hay participantes que coincidan.</TableCell></TableRow>}
           {rows.slice(start, start + PAGE_SIZE).map(({ profile, totals }) => {
             const payment = data.paymentOrder[profile.id]
-            const canApplyCredit = totals.extrasDebt > 0 && totals.extrasAssignable > totals.extrasApplied
+            const canApplyCredit = canEditPayments && totals.extrasDebt > 0 && totals.extrasAssignable > totals.extrasApplied
             const creditButton = (className: string) => canApplyCredit && (
               <Button variant="ghost" size="xs" className={className} aria-haspopup="dialog"
                 aria-label={'Usar excedente para extras de ' + profile.nombre_completo}

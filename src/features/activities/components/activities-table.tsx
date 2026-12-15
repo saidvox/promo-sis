@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import { getErrorMessage } from '@/lib/error-utils'
 import { useActivities, type ActividadRow } from '../api/use-activities'
 import { useSWRConfig } from 'swr'
+import { useModulePermissions } from '@/hooks/use-permissions'
 
 
 import {
@@ -61,6 +62,7 @@ function getActivityMeta(activity: ActividadRow) {
 }
 
 export function ActivitiesTable() {
+  const { canCreate, canEdit, canDelete } = useModulePermissions('activities')
   const { data, isLoading, error, deleteActivity, updateActivity, revertActivity } = useActivities()
   const { mutate } = useSWRConfig()
 
@@ -149,7 +151,7 @@ export function ActivitiesTable() {
         </div>
 
         <Suspense fallback={<Skeleton className="h-10 w-40" />}>
-          <CreateActivityDialog className="w-full sm:w-auto" />
+          {canCreate && <CreateActivityDialog className="w-full sm:w-auto" />}
         </Suspense>
       </div>
 
@@ -210,7 +212,7 @@ export function ActivitiesTable() {
                   </span>
                 )}
                 <div className="flex gap-1">
-                  {act.estado === 'Planeada' && (
+                  {canEdit && act.estado === 'Planeada' && (
                     <Button
                       variant="ghost"
                       size="sm"
@@ -233,7 +235,7 @@ export function ActivitiesTable() {
                       <span className="leading-none mt-[1px]">Ver detalles</span>
                     </Button>
                   )}
-                  {act.estado === 'Finalizada' && !isManualIncomeActivity(act) && (
+                  {canEdit && act.estado === 'Finalizada' && !isManualIncomeActivity(act) && (
                     <Button
                       variant="ghost"
                       size="sm"
@@ -257,7 +259,7 @@ export function ActivitiesTable() {
                     </Button>
                   )}
                   
-                  {(act.estado !== 'Finalizada' || isManualIncomeActivity(act)) && (
+                  {canEdit && (act.estado !== 'Finalizada' || isManualIncomeActivity(act)) && (
                     <Button
                       variant="ghost"
                       size="icon"
@@ -269,7 +271,7 @@ export function ActivitiesTable() {
                     </Button>
                   )}
                   
-                  <Button
+                  {canDelete && <Button
                     variant="ghost"
                     size="icon"
                     title="Eliminar"
@@ -277,7 +279,7 @@ export function ActivitiesTable() {
                     onClick={() => setActivityToDelete(act)}
                   >
                     <Trash2Icon className="h-3.5 w-3.5" />
-                  </Button>
+                  </Button>}
                 </div>
               </div>
             </div>
@@ -359,7 +361,7 @@ export function ActivitiesTable() {
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
-                      {act.estado === 'Planeada' && (
+                      {canEdit && act.estado === 'Planeada' && (
                         <Button
                           variant="ghost"
                           size="sm"
@@ -382,7 +384,7 @@ export function ActivitiesTable() {
                           <span className="leading-none mt-[1px]">Ver detalles</span>
                         </Button>
                       )}
-                      {act.estado === 'Finalizada' && !isManualIncomeActivity(act) && (
+                      {canEdit && act.estado === 'Finalizada' && !isManualIncomeActivity(act) && (
                         <Button
                           variant="ghost"
                           size="sm"
@@ -406,7 +408,7 @@ export function ActivitiesTable() {
                         </Button>
                       )}
 
-                      {(act.estado !== 'Finalizada' || isManualIncomeActivity(act)) && (
+                      {canEdit && (act.estado !== 'Finalizada' || isManualIncomeActivity(act)) && (
                         <Button
                           variant="ghost"
                           size="icon"
@@ -418,7 +420,7 @@ export function ActivitiesTable() {
                         </Button>
                       )}
 
-                      <Button
+                      {canDelete && <Button
                         variant="ghost"
                         size="icon"
                         title="Eliminar"
@@ -426,7 +428,7 @@ export function ActivitiesTable() {
                         onClick={() => setActivityToDelete(act)}
                       >
                         <Trash2Icon className="h-3.5 w-3.5" />
-                      </Button>
+                      </Button>}
                     </div>
                   </TableCell>
                 </TableRow>

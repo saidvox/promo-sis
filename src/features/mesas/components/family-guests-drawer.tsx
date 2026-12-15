@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
 import { useFamilyGuests, type FamilyGuestsData } from '../api/use-family-guests'
 import type { MesaInvitado } from '@/types/mesas.types'
+import { useMesaPermissions } from '../utils/mesa-permissions'
 
 type Profile = { id: string; nombre_completo: string }
 
@@ -27,6 +28,7 @@ function FamilyGuestsEditor({ profile, data, onSaved }: { profile: Profile; data
     return data.guests.find((guest) => guest.posicion === position) ?? { perfil_id: profile.id, posicion: position, nombres: '', apellidos: '' }
   }))
   const [busy, setBusy] = useState(false)
+  const { readOnly } = useMesaPermissions()
   const completed = guests.filter((guest) => guest.nombres.trim() && guest.apellidos.trim()).length
   const incomplete = guests.some((guest) => Boolean(guest.nombres.trim()) !== Boolean(guest.apellidos.trim()))
   const familyTable = data.objects.find((object) => object.perfil_id === profile.id)
@@ -43,7 +45,7 @@ function FamilyGuestsEditor({ profile, data, onSaved }: { profile: Profile; data
     finally { setBusy(false) }
   }}>
     <div className="flex flex-wrap gap-2"><Badge variant="secondary"><UsersIcon />8 incluidos</Badge><Badge variant="outline">{data.extras} extras</Badge><Badge variant="outline"><CheckCircle2Icon />{completed} nombres completos</Badge></div>
-    <p className="text-xs text-muted-foreground">Escribe apellidos y nombres completos por separado. Usa Tab para avanzar rápido. Puedes dejar filas vacías; cada invitado que llenes debe tener ambos campos completos.</p>
+    <p className="text-xs text-muted-foreground">{readOnly ? 'Familiares e invitados registrados.' : 'Escribe apellidos y nombres completos por separado. Usa Tab para avanzar rápido. Puedes dejar filas vacías; cada invitado que llenes debe tener ambos campos completos.'}</p>
     <div className="rounded-xl border bg-muted/30 p-3"><span className="mb-1 flex items-center gap-2 text-xs text-muted-foreground"><ArmchairIcon className="size-3.5" />Asiento 1 · Graduado{familyTable ? ' · ' + familyTable.nombre : ' · Mesa por asignar'}</span><p className="text-sm font-semibold">{profile.nombre_completo}</p></div>
     <div className="flex flex-col gap-3">
       {guests.map((guest) => {
@@ -52,7 +54,7 @@ function FamilyGuestsEditor({ profile, data, onSaved }: { profile: Profile; data
         const seat = data.seats.find((seat) => seat.invitado_posicion === guest.posicion)
         const location = seat ? `${data.objects.find((object) => object.id === seat.objeto_id)?.nombre ?? 'Mesa compartida'} · silla ${seat.posicion}` : extra ? 'Silla por asignar' : familyTable?.nombre ?? 'Mesa por asignar'
         const partial = Boolean(guest.nombres.trim()) !== Boolean(guest.apellidos.trim())
-        return <fieldset key={guest.posicion} className="rounded-xl border p-3" disabled={busy}>
+        return <fieldset key={guest.posicion} className="rounded-xl border p-3" disabled={busy || readOnly}>
           <legend className="px-1 text-xs font-medium">{extra ? 'Extra ' + (guest.posicion-8) : 'Asiento ' + guest.posicion + ' · Familiar'}</legend>
           <div className="grid grid-cols-2 gap-2">
             <div className="flex min-w-0 flex-col gap-1"><label htmlFor={'apellido-invitado-' + guest.posicion} className="text-[11px] text-muted-foreground">Apellidos</label><Input id={'apellido-invitado-' + guest.posicion} value={guest.apellidos} onChange={(event) => change(guest.posicion,'apellidos',event.target.value)} maxLength={120} autoComplete="off" placeholder="Apellidos completos" required={Boolean(guest.nombres.trim())} aria-invalid={partial && !guest.apellidos.trim()} aria-describedby={partial ? 'invitado-incompleto-' + guest.posicion : undefined} aria-label={'Apellidos de ' + (extra ? 'extra ' + (guest.posicion-8) : 'familiar ' + guest.posicion)} /></div>
@@ -63,7 +65,7 @@ function FamilyGuestsEditor({ profile, data, onSaved }: { profile: Profile; data
         </fieldset>
       })}
     </div>
-    <div className="sticky bottom-0 -mx-1 border-t bg-popover px-1 pt-3 pb-1">{incomplete && <p className="mb-2 text-xs text-destructive">Hay invitados con nombres o apellidos incompletos.</p>}<Button type="submit" className="w-full" disabled={busy || incomplete}><SaveIcon data-icon="inline-start" />{busy ? 'Guardando nombres…' : 'Guardar nombres'}</Button></div>
+    {readOnly ? <p className="rounded-lg border bg-muted/30 p-3 text-xs text-muted-foreground">Solo lectura: no tienes permiso para editar los invitados.</p> : <div className="sticky bottom-0 -mx-1 border-t bg-popover px-1 pt-3 pb-1">{incomplete && <p className="mb-2 text-xs text-destructive">Hay invitados con nombres o apellidos incompletos.</p>}<Button type="submit" className="w-full" disabled={busy || incomplete}><SaveIcon data-icon="inline-start" />{busy ? 'Guardando nombres…' : 'Guardar nombres'}</Button></div>}
   </form>
 }
 

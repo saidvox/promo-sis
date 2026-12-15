@@ -38,7 +38,7 @@ export function MesaObjectPanel({ object, data, matrix, busy, onAction }: {
         })
         return <div key={position} className="flex flex-col gap-2 rounded-lg border p-3"><div className="flex items-center gap-2">
           <span className="flex size-7 shrink-0 items-center justify-center rounded-full border text-xs" style={seat ? { borderColor: familyColor(profileMap.get(seat.perfil_id)?.rol) } : undefined}>{position}</span>
-          <Select value={seat?.perfil_id ?? 'libre'} disabled={busy || !canManage(seat?.perfil_id)} onValueChange={(value) => {
+          <Select value={seat?.perfil_id ?? 'libre'} disabled={busy || !canManage()} onValueChange={(value) => {
             const profileId = value === 'libre' ? null : value
             if ((seat?.perfil_id ?? null) === profileId) return
             void onAction(() => supabase.rpc('asignar_asiento_mesa', {
@@ -48,10 +48,10 @@ export function MesaObjectPanel({ object, data, matrix, busy, onAction }: {
             <SelectTrigger className="w-full min-w-0" aria-label={`Familia del asiento ${position}`}><SelectValue>{seat ? profileMap.get(seat.perfil_id)?.nombre_completo ?? 'Familia no disponible' : 'Asiento libre'}</SelectValue></SelectTrigger>
             <SelectContent><SelectGroup>
               <SelectItem value="libre">Asiento libre</SelectItem>
-              {options.map((item) => <SelectItem key={item.perfil_id} value={item.perfil_id} disabled={!canManage(item.perfil_id)}>{profileMap.get(item.perfil_id)?.nombre_completo ?? 'Participante'}</SelectItem>)}
+              {options.map((item) => <SelectItem key={item.perfil_id} value={item.perfil_id} disabled={!canManage()}>{profileMap.get(item.perfil_id)?.nombre_completo ?? 'Participante'}</SelectItem>)}
             </SelectGroup></SelectContent>
           </Select>
-        </div>{seat && <Select value={String(seat.invitado_posicion ?? '')} disabled={busy || !canManage(seat.perfil_id)} onValueChange={(value) => {
+        </div>{seat && <Select value={String(seat.invitado_posicion ?? '')} disabled={busy || !canManage()} onValueChange={(value) => {
           if (!value || Number(value) === seat.invitado_posicion) return
           void onAction(() => supabase.rpc('asignar_invitado_asiento_mesa', { p_objeto: object.id, p_posicion: position, p_perfil_id: seat.perfil_id, p_invitado_posicion: Number(value), p_version: object.version }), 'Invitado asignado a la silla')
         }}>

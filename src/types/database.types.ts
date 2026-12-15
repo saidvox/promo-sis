@@ -1,4 +1,5 @@
 import type { PromotionClosingBalance, PromotionClosingPayment } from './promotion-closing.types'
+import type { PermisoModulo, UsuarioSistema } from './permissions.types'
 import type { Mesa, MesaResumen, MesaAsiento, MesaCesion, MesaAbono, MesaInvitado, MesaCuenta, SalonObjeto, MesaTable } from './mesas.types'
 
 export type Json =
@@ -26,6 +27,7 @@ export type Database = {
       mesa_invitados_versiones: MesaTable<{ perfil_id: string; version: number }>
       mesa_cuentas_sistema: MesaTable<MesaCuenta>
       salon_objetos: MesaTable<SalonObjeto>
+      permisos_modulos: MesaTable<PermisoModulo>
       abonos_egresos: {
         Row: {
           created_at: string
@@ -691,6 +693,9 @@ export type Database = {
         Returns: string
       }
       es_super_admin: { Args: never; Returns: boolean }
+      es_dueno_sistema: { Args: never; Returns: boolean }
+      tiene_permiso: { Args: { p_modulo: string; p_accion: string }; Returns: boolean }
+      listar_usuarios_sistema: { Args: never; Returns: UsuarioSistema[] }
       registrar_abono_manual: {
         Args: {
           p_created_at: string

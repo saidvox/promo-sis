@@ -1,21 +1,14 @@
-import { createContext, useContext } from 'react'
-import type { MesaCuenta } from '@/types/mesas.types'
+import { usePermissions } from '@/hooks/use-permissions'
 
-export function createMesaPermissions(accounts: MesaCuenta[], userId: string | undefined) {
-  const mine = accounts.filter((account) => account.user_id === userId)
-  const isOwner = mine.some((account) => account.es_owner)
-  const protectedProfiles = new Set(accounts.map((account) => account.perfil_id))
-  const ownProfiles = new Set(mine.map((account) => account.perfil_id))
-  return {
-    isOwner,
-    isProtected: (profileId?: string | null) => Boolean(profileId && protectedProfiles.has(profileId)),
-    canManage: (profileId?: string | null) => Boolean(userId && (isOwner || !profileId || !protectedProfiles.has(profileId) || ownProfiles.has(profileId))),
-  }
-}
-
-export const MesaPermissionsContext = createContext<ReturnType<typeof createMesaPermissions> | null>(null)
+/**
+ * Mesas tiene una sola accion de escritura: gestionar (asignar, quitar, extras,
+ * cesiones, invitados y pagos de extras). La base de datos aplica la misma regla.
+ */
 export function useMesaPermissions() {
-  const permissions = useContext(MesaPermissionsContext)
-  if (!permissions) throw new Error('Mesa permissions must be provided by the workspace.')
-  return permissions
+  const { can } = usePermissions()
+  const manage = can('mesas', 'editar')
+  return {
+    readOnly: !manage,
+    canManage: () => manage,
+  }
 }

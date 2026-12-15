@@ -8,6 +8,7 @@ import { useQuotas, MESES_DEL_ANO } from '../api/use-quotas'
 import { cn } from '@/lib/utils'
 
 import { Button } from '@/components/ui/button'
+import { useModulePermissions } from '@/hooks/use-permissions'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -38,6 +39,7 @@ import {
 } from '@/components/ui/alert-dialog'
 
 export function QuotasConfigView() {
+  const { canCreate, canEdit, canDelete } = useModulePermissions('settings')
   const { data, isLoading, error, saveQuota, deleteQuota } = useQuotas()
   const [selectedMes, setSelectedMes] = useState<string | null>(null)
   
@@ -149,24 +151,24 @@ export function QuotasConfigView() {
                 <div className="flex items-center gap-2">
                   {isActive ? (
                     <>
-                      <Button 
+                      {(isActive ? canEdit : canCreate) && <Button 
                         variant="secondary" 
                         size="sm" 
                         onClick={() => handleEdit(mes)}
                         className="h-9 px-4 text-xs font-semibold shadow-sm"
                       >
                         Modificar
-                      </Button>
-                      <Button 
+                      </Button>}
+                      {canDelete && <Button 
                         variant="ghost" 
                         size="icon" 
                         className="h-8 w-8 text-rose-500 hover:bg-rose-500/10"
                         onClick={() => setDeletingQuota({ mes, id: config.id })}
                       >
                         <XIcon className="h-4 w-4" />
-                      </Button>
+                      </Button>}
                     </>
-                  ) : (
+                  ) : canCreate && (
                     <Button 
                       variant="default" 
                       size="sm" 
@@ -227,15 +229,15 @@ export function QuotasConfigView() {
                   <TableCell className="text-right">
                     {isActive ? (
                       <div className="flex items-center justify-end gap-2">
-                        <Button 
+                        {(isActive ? canEdit : canCreate) && <Button 
                           variant="ghost" 
                           size="sm" 
                           onClick={() => handleEdit(mes)}
                           className="h-7 text-xs font-medium"
                         >
                           Modificar
-                        </Button>
-                        <Button
+                        </Button>}
+                        {canDelete && <Button
                           variant="ghost"
                           size="icon"
                           className="h-7 w-7 text-rose-500 hover:bg-rose-500/10"
@@ -243,9 +245,9 @@ export function QuotasConfigView() {
                           onClick={() => setDeletingQuota({ mes, id: config.id })}
                         >
                           <XIcon className="h-4 w-4" />
-                        </Button>
+                        </Button>}
                       </div>
-                    ) : (
+                    ) : canCreate && (
                       <Button 
                         variant="secondary" 
                         size="sm" 

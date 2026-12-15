@@ -34,6 +34,7 @@ import { getErrorMessage } from "@/lib/error-utils"
 import { toast } from "sonner"
 import { useAuth } from "@/hooks/use-auth"
 import { useNavigation } from "@/hooks/use-navigation"
+import { usePermissions } from "@/hooks/use-permissions"
 import { recordAuditEvent } from "@/features/audit/api/audit-events"
 
 export function NavUser({
@@ -48,6 +49,7 @@ export function NavUser({
   const { isMobile } = useSidebar()
   const { session, profile, refreshProfile } = useAuth()
   const { navigate } = useNavigation()
+  const { can } = usePermissions()
   const [showProfile, setShowProfile] = useState(false)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
   const [isUploading, setIsUploading] = useState(false)
@@ -179,10 +181,12 @@ export function NavUser({
                   <CircleUserRoundIcon />
                   Mi Cuenta
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => navigate('audit')}>
-                  <ActivityIcon />
-                  Auditoría
-                </DropdownMenuItem>
+                {can('audit', 'ver') && (
+                  <DropdownMenuItem onClick={() => navigate('audit')}>
+                    <ActivityIcon />
+                    Auditoría
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => setShowLogoutConfirm(true)} className="text-destructive focus:text-destructive">

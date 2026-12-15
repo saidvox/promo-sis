@@ -7,6 +7,7 @@ import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerHeader, Dr
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { useModulePermissions } from '@/hooks/use-permissions'
 import { supabase } from '@/lib/supabase/client'
 import { discardRejectedVoucher, getMesaVoucherUrl, uploadPaymentVoucher, validateMesaVoucher, VOUCHER_TYPES } from '@/features/mesas/api/mesa-vouchers'
 import { refreshMesas } from '@/features/mesas/api/use-mesas'
@@ -42,6 +43,7 @@ export function ParticipantPaymentsDrawer({ selected, data, onClose }: {
 function ParticipantDetails({ selected: { profile, totals }, data }: { selected: Row; data: MatrixData }) {
   const [showPayment, setShowPayment] = useState(false)
   const [showCredit, setShowCredit] = useState(false)
+  const { canCreate, canEdit } = useModulePermissions('payments')
   const entries = getParticipantHistory(data, profile.id)
   const priority = data.paymentOrder[profile.id]
   return <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 sm:p-5">
@@ -69,10 +71,10 @@ function ParticipantDetails({ selected: { profile, totals }, data }: { selected:
     {totals.refundable > 0 && <p className="text-sm text-event-transfer">Por devolver <strong>{formatMoney(totals.refundable)}</strong></p>}
     {totals.extrasApplied > 0 && <p className="text-sm text-muted-foreground">{formatMoney(totals.extrasApplied)} del excedente aplicado a extras.</p>}
     <div className="flex flex-wrap gap-2">
-      {data.closingReady && totals.promotionDebt > 0 && <Button aria-expanded={showPayment} onClick={() => setShowPayment(!showPayment)}>
+      {canCreate && data.closingReady && totals.promotionDebt > 0 && <Button aria-expanded={showPayment} onClick={() => setShowPayment(!showPayment)}>
         <BanknoteIcon data-icon="inline-start" />{showPayment ? 'Cerrar registro' : 'Registrar abono'}
       </Button>}
-      {data.closingReady && (totals.extrasAssignable > 0 || totals.extrasAssigned > 0) && <Button variant="outline" aria-expanded={showCredit}
+      {canEdit && data.closingReady && (totals.extrasAssignable > 0 || totals.extrasAssigned > 0) && <Button variant="outline" aria-expanded={showCredit}
         onClick={() => setShowCredit(!showCredit)}>{showCredit ? 'Cerrar asignación' : 'Aplicar excedente a extras'}</Button>}
     </div>
     {data.closingReady && showPayment && totals.promotionDebt > 0 && <ClosingPaymentForm profileId={profile.id} pending={totals.promotionDebt} onSaved={() => setShowPayment(false)} />}

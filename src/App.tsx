@@ -1,6 +1,10 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { SWRConfig } from 'swr'
 import { AuthProvider } from '@/components/auth-provider'
+import { PermissionsProvider } from '@/components/permissions-provider'
+import { usePermissions } from '@/hooks/use-permissions'
+import type { ModuleKey } from '@/types/permissions.types'
+import { ShieldAlertIcon } from 'lucide-react'
 import { AppSidebar } from '@/components/app-sidebar'
 import { SiteHeader } from '@/components/site-header'
 import { ThemeProvider } from '@/components/theme-provider'
@@ -20,6 +24,7 @@ import { AuditPage } from '@/pages/audit-page'
 import { UsernameSetupPage } from '@/pages/username-setup-page'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
+const PermissionsPage = lazy(() => import('@/pages/permissions-page').then((module) => ({ default: module.PermissionsPage })))
 const MesasPage = lazy(() => import('@/pages/mesas-page').then((module) => ({ default: module.MesasPage })))
 
 const PAGE_TITLES = {
@@ -31,6 +36,7 @@ const PAGE_TITLES = {
   settings: 'Cuota final',
   audit: 'Auditoria',
   mesas: 'Mesas e invitados',
+  permissions: 'Permisos de usuarios',
 } as const
 
 const swrViewConfig = {
@@ -41,8 +47,20 @@ const swrViewConfig = {
   focusThrottleInterval: 30_000,
 }
 
+function NoAccess() {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center" role="alert">
+      <ShieldAlertIcon className="size-8 text-muted-foreground" />
+      <p className="font-medium">No tienes acceso a este módulo</p>
+      <p className="text-sm text-muted-foreground">Pide acceso al administrador del sistema.</p>
+    </div>
+  )
+}
+
 function MainContent() {
   const { currentPage } = useNavigation()
+  const { can, isOwner, isLoading } = usePermissions()
+  const allowed = currentPage === 'permissions' ? isOwner : can(currentPage as ModuleKey, 'ver')
 
   useEffect(() => {
     document.title = `${PAGE_TITLES[currentPage]} | Promocion Sistemas`
@@ -53,6 +71,7 @@ function MainContent() {
       <AppSidebar />
       <SidebarInset className="min-w-0">
         <SiteHeader title={PAGE_TITLES[currentPage]} />
+        {isLoading ? <Skeleton className="m-6 h-[70vh]" /> : !allowed ? <NoAccess /> : <>
         {currentPage === 'dashboard' && <DashboardPage />}
         {currentPage === 'students' && <StudentsPage />}
         {currentPage === 'payments' && <PaymentsPage />}
@@ -65,6 +84,12 @@ function MainContent() {
         {currentPage === 'activities' && <ActivitiesPage />}
         {currentPage === 'settings' && <SettingsPage />}
         {currentPage === 'audit' && <AuditPage />}
+        {currentPage === 'permissions' && (
+          <Suspense fallback={<Skeleton className="m-6 h-[70vh]" />}>
+            <PermissionsPage />
+          </Suspense>
+        )}
+        </>}
       </SidebarInset>
     </SidebarProvider>
   )
@@ -119,9 +144,11 @@ function AppContent() {
           ) : !profile?.username ? (
             <UsernameSetupPage />
           ) : (
-            <NavigationProvider>
-              <MainContent />
-            </NavigationProvider>
+            <PermissionsProvider>
+              <NavigationProvider>
+                <MainContent />
+              </NavigationProvider>
+            </PermissionsProvider>
           )}
         </TooltipProvider>
       </SWRConfig>

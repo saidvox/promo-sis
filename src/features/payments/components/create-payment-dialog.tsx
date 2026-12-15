@@ -3,6 +3,7 @@ import { format } from 'date-fns'
 import { es } from 'date-fns/locale/es'
 import { ExternalLinkIcon, FileImageIcon, HistoryIcon, Loader2Icon, PaperclipIcon, WalletIcon, PencilIcon, XIcon, Trash2Icon } from 'lucide-react'
 import { useSWRConfig } from 'swr'
+import { useModulePermissions } from '@/hooks/use-permissions'
 import { supabase } from '@/lib/supabase/client'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -76,6 +77,7 @@ export function CreatePaymentDialog({
   pagoExistente,
   movements = [],
 }: CreatePaymentDialogProps) {
+  const { canCreate, canEdit, canDelete } = useModulePermissions('payments')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [attachingMovementId, setAttachingMovementId] = useState<string | null>(null)
   const [viewingMovementId, setViewingMovementId] = useState<string | null>(null)
@@ -651,7 +653,7 @@ export function CreatePaymentDialog({
                           <p className="text-xs text-muted-foreground">
                             {format(new Date(movement.created_at), "d MMM yyyy, HH:mm", { locale: es })}
                           </p>
-                          {movement.origen === 'manual' && !movement.es_ajuste_historico && (
+                          {canEdit && movement.origen === 'manual' && !movement.es_ajuste_historico && (
                             <Button
                               type="button"
                               variant="ghost"
@@ -706,7 +708,7 @@ export function CreatePaymentDialog({
                       />
                       {movement.origen === 'manual' && !movement.es_ajuste_historico && (
                         <>
-                          <Button
+                          {canEdit && <Button
                             type="button"
                             variant="outline"
                             size="icon"
@@ -719,8 +721,8 @@ export function CreatePaymentDialog({
                             title="Editar monto y nota"
                           >
                             <PencilIcon className="h-3.5 w-3.5 text-muted-foreground" />
-                          </Button>
-                          <Button
+                          </Button>}
+                          {canDelete && <Button
                             type="button"
                             variant="outline"
                             size="icon"
@@ -729,7 +731,7 @@ export function CreatePaymentDialog({
                             title="Eliminar abono"
                           >
                             <Trash2Icon className="h-3.5 w-3.5" />
-                          </Button>
+                          </Button>}
                         </>
                       )}
                     </div>
@@ -746,7 +748,9 @@ export function CreatePaymentDialog({
           </div>
 
           <form id="abono-form" onSubmit={handleSubmit} className="grid gap-4 pt-2">
-            {!isFullyPaid ? (
+            {!canCreate ? (
+              <p className="rounded-lg border bg-muted/30 p-3 text-xs text-muted-foreground">Solo lectura: no tienes permiso para registrar abonos.</p>
+            ) : !isFullyPaid ? (
               <>
                 <div className="grid gap-2">
                   <Label htmlFor="monto">Monto a abonar AHORA (S/)</Label>
@@ -847,9 +851,9 @@ export function CreatePaymentDialog({
             onClick={() => onOpenChange(false)}
             disabled={isSubmitting}
           >
-            {isFullyPaid ? 'Cerrar' : 'Cancelar'}
+            {isFullyPaid || !canCreate ? 'Cerrar' : 'Cancelar'}
           </Button>
-          {!isFullyPaid && (
+          {canCreate && !isFullyPaid && (
             <Button 
               type="submit" 
               form="abono-form" 
