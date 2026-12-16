@@ -9,12 +9,13 @@ import { familyColor, isCommittee } from '../utils/salon-geometry'
 import { sortParticipants } from '../utils/participant-order'
 import { cn } from '@/lib/utils'
 
-export function ParticipantPicker({ profiles, value, onSelect, disabled, label = 'Buscar participante…', className, details, paymentOrder, disabledIds = [] }: {
+export function ParticipantPicker({ profiles, value, onSelect, disabled, label = 'Buscar participante…', labelledBy, className, details, paymentOrder, disabledIds = [] }: {
   profiles: MatrixData['perfilesInscritos']
   value?: string
   onSelect: (id: string) => void
   disabled?: boolean
   label?: string
+  labelledBy?: string
   className?: string
   details?: Record<string, string>
   paymentOrder?: Readonly<Record<string, PaymentPriority>>
@@ -36,7 +37,7 @@ export function ParticipantPicker({ profiles, value, onSelect, disabled, label =
     ]
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button variant="outline" disabled={disabled} className={cn('w-full justify-between sm:w-72', className)} role="combobox" aria-expanded={open} aria-label={label} />}>
+      <PopoverTrigger render={<Button variant="outline" disabled={disabled} className={cn('w-full justify-between sm:w-72', className)} role="combobox" aria-expanded={open} aria-label={selected?.nombre_completo ?? label} aria-labelledby={labelledBy} />}>
         <span className="flex min-w-0 items-center gap-2">
           <SearchIcon className="shrink-0 text-muted-foreground" />
           <span className="truncate">{selected?.nombre_completo ?? label}</span>
@@ -44,13 +45,15 @@ export function ParticipantPicker({ profiles, value, onSelect, disabled, label =
         <ChevronsUpDownIcon className="shrink-0 text-muted-foreground" />
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 max-w-[calc(100vw-2rem)] p-0">
-        <Command>
-          <CommandInput placeholder="Escribe nombre o código…" aria-label="Filtrar participantes" />
+        <Command label="Filtrar participantes">
+          <CommandInput placeholder="Escribe nombre o código…" />
           <CommandList className="max-h-64">
             <CommandEmpty>No se encontraron participantes.</CommandEmpty>
             {groups.filter((group) => group.members.length > 0).map(({ title, members }) => <CommandGroup key={title} heading={title}>
               {members.map((profile) => (
-                <CommandItem key={profile.id} value={`${profile.nombre_completo} ${profile.codigo_u}`} disabled={disabledIds.includes(profile.id)} data-checked={profile.id === value} onSelect={() => {
+                <CommandItem key={profile.id} value={`${profile.nombre_completo} ${profile.codigo_u}`}
+                  keywords={[profile.nombre_completo.normalize('NFD').replace(/\p{Diacritic}/gu, '')]}
+                  disabled={disabledIds.includes(profile.id)} data-checked={profile.id === value} onSelect={() => {
                   setOpen(false)
                   onSelect(profile.id)
                 }}>

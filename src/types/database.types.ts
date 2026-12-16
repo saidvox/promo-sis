@@ -650,6 +650,10 @@ export type Database = {
         Args: { p_id: string; p_perfil_id: string; p_monto: number; p_fecha: string; p_referencia: string; p_voucher_path?: string | null }
         Returns: undefined
       }
+      registrar_pago_promocion_y_extras: {
+        Args: { p_id: string; p_perfil_id: string; p_monto_promocion: number; p_monto_extras: number; p_fecha: string; p_metodo: string; p_referencia: string; p_voucher_path?: string | null }
+        Returns: undefined
+      }
       asignar_excedente_extras: {
         Args: { p_perfil_id: string; p_monto: number; p_anterior: number }
         Returns: undefined

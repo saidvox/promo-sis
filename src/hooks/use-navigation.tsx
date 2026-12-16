@@ -4,6 +4,7 @@ export type PageView = "dashboard" | "students" | "payments" | "expenses" | "act
 
 interface NavigationContextType {
   currentPage: PageView
+  detailId: string | null
   navigate: (page: PageView) => void
 }
 
@@ -21,35 +22,28 @@ const VALID_PAGES = new Set<PageView>([
   "permissions",
 ])
 
-function getPageFromHash(hash: string): PageView {
-  const normalizedHash = hash.replace(/^#\/?/, "").trim()
-  if (normalizedHash === "") return DEFAULT_PAGE
-
-  return VALID_PAGES.has(normalizedHash as PageView)
-    ? (normalizedHash as PageView)
-    : DEFAULT_PAGE
+function getLocationFromHash(hash: string) {
+  const [path, query] = hash.replace(/^#\/?/, "").trim().split("?")
+  const currentPage = VALID_PAGES.has(path as PageView) ? (path as PageView) : DEFAULT_PAGE
+  const detailId = currentPage === "mesas" || currentPage === "payments"
+    ? new URLSearchParams(query).get("detalle") : null
+  return { currentPage, detailId }
 }
 
-function getHashForPage(page: PageView) {
-  return page === DEFAULT_PAGE ? "#/" : `#/${page}`
-}
-
-export function getPageHref(page: PageView) {
-  return getHashForPage(page)
+export function getPageHref(page: PageView, detailId?: string | null) {
+  const path = page === DEFAULT_PAGE ? "#/" : `#/${page}`
+  return detailId ? `${path}?detalle=${encodeURIComponent(detailId)}` : path
 }
 
 export function NavigationProvider({ children }: { readonly children: ReactNode }) {
-  const [currentPage, setCurrentPage] = useState<PageView>(() => {
-    if (typeof window === "undefined") return DEFAULT_PAGE
-    return getPageFromHash(globalThis.location.hash)
-  })
+  const [location, setLocation] = useState(() => getLocationFromHash(globalThis.location?.hash ?? ""))
 
   useEffect(() => {
     const syncPageFromHash = () => {
-      const nextPage = getPageFromHash(globalThis.location.hash)
-      setCurrentPage(nextPage)
+      const nextLocation = getLocationFromHash(globalThis.location.hash)
+      setLocation(nextLocation)
 
-      const expectedHash = getHashForPage(nextPage)
+      const expectedHash = getPageHref(nextLocation.currentPage, nextLocation.detailId)
       if (globalThis.location.hash !== expectedHash) {
         globalThis.history.replaceState(null, "", expectedHash)
       }
@@ -61,15 +55,10 @@ export function NavigationProvider({ children }: { readonly children: ReactNode 
   }, [])
 
   const navigate = useCallback((page: PageView) => {
-    const nextHash = getHashForPage(page)
-    if (globalThis.location.hash === nextHash) {
-      setCurrentPage(page)
-      return
-    }
-
+    const nextHash = getPageHref(page)
     globalThis.location.hash = nextHash
   }, [])
-  const value = useMemo(() => ({ currentPage, navigate }), [currentPage, navigate])
+  const value = useMemo(() => ({ ...location, navigate }), [location, navigate])
 
   return (
     <NavigationContext.Provider value={value}>

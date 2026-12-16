@@ -1,21 +1,24 @@
 import { ArmchairIcon, UsersIcon, XIcon } from 'lucide-react'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { getPageHref } from '@/hooks/use-navigation'
+import { useModulePermissions } from '@/hooks/use-permissions'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
 import type { MatrixData } from '@/features/payments/api/use-payments-matrix'
 import type { SalonObjeto } from '@/types/mesas.types'
 import type { MesasData } from '../api/use-mesas'
-import { MesaFamilyPanel, type MesaAction } from './mesa-family-panel'
+import type { MesaAction } from '../api/use-mesa-action'
 import { MesaObjectPanel } from './mesa-object-panel'
+import { MesaAssignmentControl } from './mesa-assignment-control'
 import { familyColor } from '../utils/salon-geometry'
 
-export function MesaDetailDrawer({ object, open, onOpenChange, matrix, data, busy, onAction, onLocateObject }: {
+export function MesaDetailDrawer({ object, open, onOpenChange, matrix, data, busy, onAction }: {
   object?: SalonObjeto; open: boolean; onOpenChange: (open: boolean) => void
   matrix: MatrixData; data: MesasData; busy: boolean; onAction: MesaAction
-  onLocateObject: (id: string) => void
 }) {
   const mobile = useIsMobile()
+  const { canView: canViewPayments } = useModulePermissions('payments')
   const profile = matrix.perfilesInscritos.find((item) => item.id === object?.perfil_id)
   const rank = profile ? matrix.paymentOrder[profile.id]?.rank : null
   return (
@@ -35,8 +38,14 @@ export function MesaDetailDrawer({ object, open, onOpenChange, matrix, data, bus
           </div>
         </DrawerHeader>
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-5">
-          {object?.perfil_id ? (
-            <MesaFamilyPanel key={object.perfil_id} profileId={object.perfil_id} matrix={matrix} data={data} busy={busy} onAction={onAction} onLocateObject={onLocateObject} />
+          {object && profile ? (
+            <div className="flex flex-col gap-4">
+              <h2 className="text-sm font-semibold">Asignación de mesa</h2>
+              <MesaAssignmentControl key={object.id + '-' + object.version} object={object} objects={data.objetos} profiles={matrix.perfilesInscritos} paymentOrder={matrix.paymentOrder} busy={busy} onAction={onAction} />
+              {canViewPayments && <a className={buttonVariants({ variant: 'outline' })} href={getPageHref('payments', profile.id)}>
+                Ver pagos y extras de esta familia
+              </a>}
+            </div>
           ) : object && <MesaObjectPanel key={object.id + '-' + object.version} object={object} data={data} matrix={matrix} busy={busy} onAction={onAction} />}
         </div>
         <DrawerFooter className="border-t p-4">

@@ -45,15 +45,19 @@ export function getParticipantHistory(data: Pick<MatrixData, 'inscripcionesDetai
     })
   }
 
-  for (const payment of data.closingPayments) if (payment.perfil_id === profileId) entries.push({
-    id: payment.id, date: payment.fecha, concept: 'Abono de promoción', kind: 'promotion', note: payment.referencia, amount: payment.monto,
-    voucher: payment.voucher_path,
-  })
+  const closingById = new Map<string, MatrixData['closingPayments'][number]>()
+  for (const payment of data.closingPayments) if (payment.perfil_id === profileId) {
+    closingById.set(payment.id, payment)
+    entries.push({
+      id: payment.id, date: payment.fecha, concept: 'Abono de promoción', kind: 'promotion', note: payment.referencia, amount: payment.monto,
+      voucher: payment.voucher_path,
+    })
+  }
 
   for (const payment of data.extrasPayments) if (payment.perfil_id === profileId) entries.push({
-    id: payment.id, date: payment.created_at, concept: 'Pago de extras', kind: 'extra',
+    id: payment.id, date: closingById.get(payment.id)?.fecha ?? payment.created_at, concept: 'Pago de extras', kind: 'extra',
     note: [payment.metodo, payment.referencia].filter(Boolean).join(' · '),
-    amount: payment.monto, ignored: payment.anulado, voucher: payment.voucher_path,
+    amount: payment.monto, ignored: payment.anulado, voucher: payment.voucher_path ?? closingById.get(payment.id)?.voucher_path,
   })
 
   return entries.sort((a, b) => (toPaymentDay(b.date) ?? '').localeCompare(toPaymentDay(a.date) ?? '')

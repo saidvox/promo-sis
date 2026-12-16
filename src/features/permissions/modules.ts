@@ -11,8 +11,8 @@ export type ModuleDefinition = {
 export const MODULES: ModuleDefinition[] = [
   { key: 'dashboard', label: 'Dashboard', description: 'Resumen general y metas', actions: [] },
   { key: 'students', label: 'Participantes', description: 'Padrón de participantes y sus datos', actions: ['crear', 'editar', 'eliminar'] },
-  { key: 'payments', label: 'Pagos', description: 'Inscripciones, abonos y cierre', actions: ['crear', 'editar', 'eliminar'] },
-  { key: 'mesas', label: 'Mesas', description: 'Asignar mesas, extras, cesiones, invitados y pagos de extras', actions: ['editar'] },
+  { key: 'payments', label: 'Pagos', description: 'Inscripciones, abonos y saldos de participantes', actions: ['crear', 'editar', 'eliminar'] },
+  { key: 'mesas', label: 'Mesas', description: 'Gestionar el plano, los cupos, los invitados y sus abonos de extras', actions: ['editar'] },
   { key: 'expenses', label: 'Egresos', description: 'Gastos y sus pagos', actions: ['crear', 'editar', 'eliminar'] },
   { key: 'activities', label: 'Actividades', description: 'Actividades de recaudación y su reparto', actions: ['crear', 'editar', 'eliminar'] },
   { key: 'settings', label: 'Cuota final', description: 'Configuración de cuotas', actions: ['crear', 'editar', 'eliminar'] },

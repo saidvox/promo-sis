@@ -7,7 +7,7 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { comparePaymentPriority } from '@/features/payments/utils/payment-order'
 import type { MatrixData } from '@/features/payments/api/use-payments-matrix'
 import type { SalonObjeto } from '@/types/mesas.types'
-import type { MesaAction } from './mesa-family-panel'
+import type { MesaAction } from '../api/use-mesa-action'
 import { ParticipantPicker } from './participant-picker'
 import { useMesaPermissions } from '../utils/mesa-permissions'
 

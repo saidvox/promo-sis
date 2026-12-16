@@ -35,7 +35,7 @@ const PAGE_TITLES = {
   activities: 'Actividades de Recaudacion',
   settings: 'Cuota final',
   audit: 'Auditoria',
-  mesas: 'Mesas e invitados',
+  mesas: 'Plano del salón',
   permissions: 'Permisos de usuarios',
 } as const
 

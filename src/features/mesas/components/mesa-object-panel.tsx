@@ -3,7 +3,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import type { SalonObjeto } from '@/types/mesas.types'
 import type { MatrixData } from '@/features/payments/api/use-payments-matrix'
 import type { MesasData } from '../api/use-mesas'
-import type { MesaAction } from './mesa-family-panel'
+import type { MesaAction } from '../api/use-mesa-action'
 import { familyColor } from '../utils/salon-geometry'
 import { MesaAssignmentControl } from './mesa-assignment-control'
 import { useMesaPermissions } from '../utils/mesa-permissions'

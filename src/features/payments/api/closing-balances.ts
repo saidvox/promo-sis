@@ -21,7 +21,7 @@ export async function fetchClosingSnapshot() {
 }
 
 export async function fetchExistingExtraCosts() {
-  const { data, error } = await supabase.from('mesas_resumen').select('perfil_id, costo_extras, abonado_extras')
+  const { data, error } = await supabase.from('mesas_resumen').select('perfil_id, costo_extras, abonado_extras, extras_usados, disponibles')
   if (error) throw error
   return data
 }

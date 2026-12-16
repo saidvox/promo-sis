@@ -31,6 +31,7 @@ export type MatrixData = {
   closingReady: boolean
   paymentOrder: Record<string, PaymentPriority>
   extrasPayments: MesaAbono[]
+  extraSeats: Record<string, { extras_usados: number; disponibles: number } | undefined>
 }
 
 function buildQuotasMap(quotas: CuotaRow[]) {
@@ -80,7 +81,7 @@ function buildEnrollmentDetails(enrollments: InscripcionLiteRow[]) {
  */
 export const usePaymentsMatrix = (refreshInterval = 0) => {
   const fetcher = async (): Promise<MatrixData> => {
-    const [perfilesResult, inscripcionesResult, cuotasResult, pagosResult, movementsResult, closing, extrasPayments] = await Promise.all([
+    const [perfilesResult, inscripcionesResult, cuotasResult, pagosResult, movementsResult, closing, extrasPayments, extraSeats] = await Promise.all([
       supabase
         .from('perfiles')
         .select('id, nombre_completo, dni, rol, codigo_u, activo')
@@ -105,6 +106,7 @@ export const usePaymentsMatrix = (refreshInterval = 0) => {
         .order('created_at', { ascending: true }),
       fetchClosingSnapshot(),
       supabase.from('mesa_abonos').select('*').order('created_at', { ascending: false }),
+      fetchExistingExtraCosts(),
     ])
 
     if (perfilesResult.error) throw perfilesResult.error
@@ -132,7 +134,7 @@ export const usePaymentsMatrix = (refreshInterval = 0) => {
       ...inscripciones.map(({ perfil_id, monto }) => ({ perfil_id, amount: monto })),
       ...pagosArray.filter((payment) => payment.estado !== 'Rechazado')
         .map(({ perfil_id, monto_pagado }) => ({ perfil_id, amount: monto_pagado })),
-    ], await fetchExistingExtraCosts())
+    ], extraSeats)
     const closingBalances = Object.fromEntries(balances.map((balance) => [balance.perfil_id, balance]))
     const matrix = {
       perfilesInscritos: perfilesInscritos.map((profile) => ({ ...profile, inscrito: Boolean(inscripcionesDetailMap[profile.id]) })),
@@ -144,6 +146,7 @@ export const usePaymentsMatrix = (refreshInterval = 0) => {
       closingPayments: closing?.payments ?? [],
       closingReady: closing !== null,
       extrasPayments: extrasPayments.data,
+      extraSeats: Object.fromEntries(extraSeats.map((row) => [row.perfil_id, row])),
     }
     return { ...matrix, paymentOrder: buildPaymentOrder(matrix) }
   }

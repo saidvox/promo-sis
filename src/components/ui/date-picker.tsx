@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { format } from "date-fns"
 import { es } from "date-fns/locale/es"
 import { CalendarIcon, XIcon } from "lucide-react"
@@ -19,6 +20,9 @@ interface DatePickerProps {
   placeholder?: string
   allowClear?: boolean
   id?: string
+  maxDate?: string
+  displayFormat?: string
+  closeOnSelect?: boolean
 }
 
 export function DatePicker({
@@ -29,29 +33,35 @@ export function DatePicker({
   placeholder = "Selecciona una fecha",
   allowClear = true,
   id,
+  maxDate,
+  displayFormat = "PPP",
+  closeOnSelect = false,
 }: DatePickerProps) {
+  const [open, setOpen] = useState(false)
   const selectedDate = date ? new Date(date + 'T12:00:00') : undefined
+  const lastDate = maxDate ? new Date(maxDate + 'T12:00:00') : undefined
 
   return (
     <div className="relative w-full group">
-      <Popover>
+      <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           render={
             <Button
               type="button"
               variant="outline"
               className={cn(
-                "w-full justify-start text-left font-normal transition-all hover:bg-muted/50",
+                "w-full justify-start text-left font-normal hover:bg-muted/50",
                 !date && "text-muted-foreground",
+                allowClear && date && !disabled && "pr-11",
                 className
               )}
               disabled={disabled}
               id={id}
             >
-              <CalendarIcon className="mr-2 h-4 w-4 opacity-70" />
+              <CalendarIcon data-icon="inline-start" className="text-muted-foreground" aria-hidden="true" />
               <span className="truncate">
                 {date ? (
-                  format(selectedDate!, "PPP", { locale: es })
+                  format(selectedDate!, displayFormat, { locale: es })
                 ) : (
                   <span>{placeholder}</span>
                 )}
@@ -59,18 +69,22 @@ export function DatePicker({
             </Button>
           }
         />
-        <PopoverContent className="w-auto p-0 border shadow-lg rounded-xl" align="start">
+        <PopoverContent aria-label="Calendario" className="w-auto max-w-[calc(100vw-1rem)] rounded-xl border p-0 shadow-lg motion-reduce:animate-none" align="start">
           <Calendar
             mode="single"
             selected={selectedDate}
+            defaultMonth={selectedDate ?? lastDate}
+            disabled={lastDate ? { after: lastDate } : undefined}
+            endMonth={lastDate}
             onSelect={(d) => {
               if (d) {
                 onChange(format(d, "yyyy-MM-dd"))
+                if (closeOnSelect) setOpen(false)
               }
             }}
             initialFocus
             locale={es}
-            className="rounded-xl"
+            className="rounded-xl [--cell-size:clamp(2rem,10vw,2.5rem)]"
           />
         </PopoverContent>
       </Popover>
@@ -80,13 +94,14 @@ export function DatePicker({
           type="button"
           variant="ghost"
           size="icon"
-          className="absolute right-2 top-1/2 -translate-y-1/2 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-muted"
+          className="absolute top-1/2 right-0.5 h-full min-h-8 w-10 -translate-y-1/2 hover:bg-muted"
+          aria-label="Quitar fecha"
           onClick={(e) => {
             e.stopPropagation()
             onChange("")
           }}
         >
-          <XIcon className="h-3 w-3 text-muted-foreground" />
+          <XIcon className="text-muted-foreground" />
         </Button>
       )}
     </div>
