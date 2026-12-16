@@ -11,7 +11,7 @@ type CuotaRow = Pick<Database['public']['Tables']['config_cuotas']['Row'], 'id' 
 type PagoRow = Database['public']['Tables']['pagos']['Row']
 export type InscripcionLiteRow = Pick<
   Database['public']['Tables']['inscripciones']['Row'],
-  'id' | 'perfil_id' | 'monto' | 'metodo_pago' | 'url_voucher' | 'created_at'
+  'id' | 'perfil_id' | 'monto' | 'metodo_pago' | 'url_voucher' | 'created_at' | 'fecha_abono'
 >
 
 export type PaymentMovement = Database['public']['Tables']['pago_movimientos']['Row'] & {
@@ -90,7 +90,7 @@ export const usePaymentsMatrix = (refreshInterval = 0) => {
         
       supabase
         .from('inscripciones')
-        .select('id, perfil_id, monto, metodo_pago, url_voucher, created_at'),
+        .select('*'),
         
       supabase
         .from('config_cuotas')

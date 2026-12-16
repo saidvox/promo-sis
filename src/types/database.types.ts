@@ -422,6 +422,7 @@ export type Database = {
       inscripciones: {
         Row: {
           created_at: string
+          fecha_abono?: string | null
           id: string
           metodo_pago: string | null
           monto: number
@@ -461,6 +462,7 @@ export type Database = {
           created_at: string
           cuota_id: string
           es_ajuste_historico: boolean
+          fecha_abono?: string | null
           id: string
           monto: number
           nota: string | null
@@ -550,6 +552,7 @@ export type Database = {
       pagos: {
         Row: {
           created_at: string | null
+          fecha_abono?: string | null
           cuota_id: string | null
           estado: Database["public"]["Enums"]["estado_pago"] | null
           id: string
@@ -646,6 +649,10 @@ export type Database = {
       mesas_resumen: { Row: MesaResumen; Relationships: [] }
     }
     Functions: {
+      editar_fecha_abono: {
+        Args: { p_tipo: string; p_id: string; p_perfil_id: string; p_fecha: string; p_fecha_anterior: string | null }
+        Returns: undefined
+      }
       registrar_abono_cierre: {
         Args: { p_id: string; p_perfil_id: string; p_monto: number; p_fecha: string; p_referencia: string; p_voucher_path?: string | null }
         Returns: undefined

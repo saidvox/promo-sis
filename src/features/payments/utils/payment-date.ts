@@ -24,6 +24,12 @@ export function formatPaymentTime(second: number | null) {
   return second === null ? '' : clockInLima.format(second * 1000)
 }
 
+export function effectivePaymentDate(date: string | null, correctedDay: string | null | undefined) {
+  if (!correctedDay) return date
+  const time = formatPaymentTime(toPaymentSecond(date))
+  return time ? correctedDay + 'T' + time + '-05:00' : correctedDay
+}
+
 export function formatPaymentDate(value: string | null | undefined, second = toPaymentSecond(value)) {
   const day = toPaymentDay(value)
   if (!day) return 'Sin fecha'

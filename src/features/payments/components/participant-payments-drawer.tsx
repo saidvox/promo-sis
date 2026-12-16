@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { BanknoteIcon, CalendarIcon, HistoryIcon, ImageIcon, XIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
@@ -19,6 +19,7 @@ import { formatMoney, type getParticipantTotals } from '../utils/participant-tot
 import { getParticipantHistory, type HistoryEntry } from '../utils/participant-history'
 import { formatPaymentDate } from '../utils/payment-date'
 import { ApplyExtrasCredit } from './apply-extras-credit'
+import { EditPaymentDate } from './edit-payment-date'
 import { ParticipantPaymentForm } from './participant-payment-form'
 import { ParticipantExtraSeats, type ExtraSeatAction } from './participant-extra-seats'
 import { RegisterSurplusRefund } from './register-surplus-refund'
@@ -117,6 +118,7 @@ function ParticipantPaymentSummary({ selected: { profile, totals }, data, busy, 
   selected: Row; data: MatrixData; busy: boolean; onAction: MesaAction; onAnnul: (id: string) => void
 }) {
   const [expanded, setExpanded] = useState<string[]>([])
+  const [editingDate, setEditingDate] = useState<string | null>(null)
   const { canCreate, canEdit } = useModulePermissions('payments')
   const { canEdit: canManageSeats } = useModulePermissions('mesas')
   const { canCreate: canCreateExpense } = useModulePermissions('expenses')
@@ -136,7 +138,11 @@ function ParticipantPaymentSummary({ selected: { profile, totals }, data, busy, 
       {totals.refunded > 0 && <div className="flex justify-between gap-2"><dt>Devuelto</dt><dd>{formatMoney(totals.refunded)}</dd></div>}
       {totals.extrasApplied > 0 && <div className="flex justify-between gap-2"><dt>Excedente aplicado a extras</dt><dd>{formatMoney(totals.extrasApplied)}</dd></div>}
     </dl>
-    <Accordion className="gap-2" value={expanded} onValueChange={(values, event) => { if (busy) event.cancel(); else setExpanded(values) }}>
+    <Accordion className="gap-2" value={expanded} onValueChange={(values, event) => {
+      if (busy) { event.cancel(); return }
+      setExpanded(values)
+      if (!values.includes('history')) setEditingDate(null)
+    }}>
       {profile.activo && data.closingReady && (canEdit || canManageSeats) && <ApplyExtrasCredit profileId={profile.id}
         totals={totals} busy={busy} onAction={onAction} onSaved={closeForm} />}
       {canRegisterRefund && <RegisterSurplusRefund profileId={profile.id} refundable={totals.refundable}
@@ -164,15 +170,26 @@ function ParticipantPaymentSummary({ selected: { profile, totals }, data, busy, 
         <AccordionTrigger><HistoryIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />Historial de pagos</AccordionTrigger>
         <AccordionContent>
           {entries.length === 0 ? <p className="text-sm text-muted-foreground">Todavía no hay pagos registrados.</p> :
-            <ul className="flex flex-col gap-2">{entries.map((entry) => <HistoryItem key={entry.kind + '-' + entry.id} entry={entry}
-              onAnnul={entry.kind === 'extra' && !entry.ignored && canManageSeats ? () => onAnnul(entry.id) : undefined} busy={busy} />)}</ul>}
+            <ul className="flex flex-col gap-2">{entries.map((entry) => {
+              const key = entry.kind + '-' + entry.id
+              const target = canEdit ? entry.dateTarget : undefined
+              const editor = target && editingDate === key
+                ? <EditPaymentDate profileId={profile.id} target={target} recordedDate={entry.date}
+                  busy={busy} onAction={onAction} onClose={() => setEditingDate(null)} />
+                : null
+              return <HistoryItem key={key} entry={entry} editor={editor} busy={busy}
+                onEditDate={target && !editor ? () => setEditingDate(key) : undefined}
+                onAnnul={entry.kind === 'extra' && !entry.ignored && canManageSeats && !editor ? () => onAnnul(entry.id) : undefined} />
+            })}</ul>}
         </AccordionContent>
       </AccordionItem>
     </Accordion>
   </div>
 }
 
-function HistoryItem({ entry, onAnnul, busy }: { entry: HistoryEntry; onAnnul?: () => void; busy: boolean }) {
+function HistoryItem({ entry, onAnnul, onEditDate, editor, busy }: {
+  entry: HistoryEntry; onAnnul?: () => void; onEditDate?: () => void; editor: ReactNode; busy: boolean
+}) {
   const [opening, setOpening] = useState(false)
   const openVoucher = async () => {
     if (!entry.voucher) return
@@ -196,10 +213,14 @@ function HistoryItem({ entry, onAnnul, busy }: { entry: HistoryEntry; onAnnul?: 
       <p className="wrap-break-word text-xs text-muted-foreground">{[date, entry.note].filter(Boolean).join(' · ')}</p>
     </div>
     <span className="text-right font-semibold whitespace-nowrap tabular-nums">{formatMoney(entry.amount)}</span>
-    {(entry.voucher || onAnnul) && <div className="col-span-2 flex flex-wrap justify-between gap-x-2 pt-1">
+    {(entry.voucher || onAnnul || onEditDate) && <div className="col-span-2 flex flex-wrap items-center gap-x-2 pt-1">
       {entry.voucher && <Button variant="link" size="sm" className="min-h-11 px-0 md:min-h-8" disabled={opening} onClick={openVoucher}>
         <ImageIcon data-icon="inline-start" />Ver comprobante</Button>}
+      {onEditDate && <Button variant="ghost" size="sm" className="min-h-11 md:min-h-8" disabled={busy} onClick={onEditDate}>
+        <CalendarIcon data-icon="inline-start" />Editar fecha
+      </Button>}
       {onAnnul && <Button variant="ghost" size="sm" className="ml-auto min-h-11 md:min-h-8" disabled={busy} onClick={onAnnul}>Anular</Button>}
     </div>}
+    {editor && <div className="col-span-2 mt-2 border-t pt-2">{editor}</div>}
   </li>
 }

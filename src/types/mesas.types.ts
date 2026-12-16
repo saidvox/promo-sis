@@ -48,6 +48,7 @@ export type MesaAbono = {
   referencia: string
   anulado: boolean
   created_at: string
+  fecha_abono?: string | null
   voucher_path: string | null
   voucher_filename: string | null
   voucher_mime_type: string | null

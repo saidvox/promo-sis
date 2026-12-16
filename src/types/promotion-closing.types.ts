@@ -3,6 +3,7 @@ export type PromotionClosingPayment = {
   perfil_id: string
   monto: number
   fecha: string
+  fecha_abono?: string | null
   referencia: string
   voucher_path: string | null
   created_at: string
