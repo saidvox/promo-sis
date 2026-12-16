@@ -23,6 +23,7 @@ export async function exportPaymentsExcel(data: MatrixData) {
     { header: 'Pendiente promoción', width: 22 },
     { header: 'Pendiente extras', width: 18 },
     { header: 'Por devolver', width: 16 },
+    { header: 'Devuelto', width: 16 },
     { header: 'Prioridad para mesas', width: 22 },
     { header: 'Completó promoción (Perú)', width: 28 },
     { header: 'Último abono (Perú)', width: 23 },
@@ -45,7 +46,7 @@ export async function exportPaymentsExcel(data: MatrixData) {
     summary.addRow([
       profile.nombre_completo, profile.codigo_u, totals.promotionExpected, totals.promotionPaid,
       totals.extrasExpected, totals.extrasDirect, totals.extrasApplied, totals.totalPaid,
-      totals.promotionDebt, totals.extrasDebt, totals.refundable,
+      totals.promotionDebt, totals.extrasDebt, totals.refundable, totals.refunded,
       priority.rank, formatPaymentDateForExport(priority.completedOn, priority.completedSecond),
       formatPaymentDateForExport(priority.lastPaymentOn, priority.lastPaymentSecond),
     ])
@@ -57,7 +58,7 @@ export async function exportPaymentsExcel(data: MatrixData) {
     }
   }
 
-  for (let column = 3; column <= 11; column++) summary.getColumn(column).numFmt = MONEY
+  for (let column = 3; column <= 12; column++) summary.getColumn(column).numFmt = MONEY
   history.getColumn(6).numFmt = MONEY
   for (const sheet of [summary, history]) {
     sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } }

@@ -48,6 +48,7 @@ import {
 } from '@/components/ui/alert-dialog'
 
 type CategoriaTab = 'all' | 'Productora' | 'Otros'
+const REFUND_CATEGORY = 'Devolución'
 
 const MOBILE_SKELETON_KEYS = ['mobile-expense-1', 'mobile-expense-2', 'mobile-expense-3']
 const TABLE_SKELETON_KEYS = ['table-expense-1', 'table-expense-2', 'table-expense-3', 'table-expense-4']
@@ -127,7 +128,7 @@ export function ExpensesTable() {
   const filteredEgresos = useMemo(() => {
     if (!data) return []
     if (activeTab === 'all') return data.egresos
-    return data.egresos.filter(e => e.categoria === activeTab)
+    return data.egresos.filter(e => e.categoria === activeTab || (activeTab === 'Otros' && e.categoria === REFUND_CATEGORY))
   }, [data, activeTab])
 
   if (error) {
@@ -258,6 +259,7 @@ export function ExpensesTable() {
             const porcentaje = Math.min(Math.round((totalAbonado / egreso.monto) * 100), 100)
             const isFullyPaid = egreso.estado === 'Pagado' || totalAbonado >= egreso.monto
             const hasPayments = totalAbonado > 0
+            const isRefund = egreso.categoria === REFUND_CATEGORY
 
             return (
               <div key={egreso.id} className="rounded-xl border bg-card p-4 space-y-3 shadow-sm">
@@ -312,7 +314,7 @@ export function ExpensesTable() {
                     <EyeIcon className="h-3.5 w-3.5" />
                     Detalles
                   </Button>
-                  {hasPayments && (
+                  {hasPayments && !isRefund && (
                     <Button
                       variant="outline"
                       size="sm"
@@ -358,7 +360,7 @@ export function ExpensesTable() {
                     </Button>}
                     </>
                   )}
-                  {isFullyPaid && (
+                  {isFullyPaid && !isRefund && (
                     <p className="text-xs text-muted-foreground italic">Puedes corregir pagos desde el historial.</p>
                   )}
                 </div>
@@ -405,6 +407,7 @@ export function ExpensesTable() {
                 const porcentaje = Math.min(Math.round((totalAbonado / egreso.monto) * 100), 100)
                 const isFullyPaid = egreso.estado === 'Pagado' || totalAbonado >= egreso.monto
                 const hasPayments = totalAbonado > 0
+                const isRefund = egreso.categoria === REFUND_CATEGORY
 
                 return (
                   <TableRow key={egreso.id}>
@@ -431,7 +434,7 @@ export function ExpensesTable() {
                           getCategoryClass(egreso.categoria)
                         )}
                       >
-                        {egreso.categoria === 'Productora' ? 'RG Prod.' : 'Otros'}
+                        {egreso.categoria === 'Productora' ? 'RG Prod.' : egreso.categoria}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
@@ -480,7 +483,7 @@ export function ExpensesTable() {
                         >
                           <EyeIcon className="h-3.5 w-3.5" />
                         </Button>
-                        {hasPayments && (
+                        {hasPayments && !isRefund && (
                           <Button
                             variant="ghost"
                             size="sm"

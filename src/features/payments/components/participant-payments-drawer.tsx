@@ -21,6 +21,7 @@ import { formatPaymentDate } from '../utils/payment-date'
 import { ApplyExtrasCredit } from './apply-extras-credit'
 import { ParticipantPaymentForm } from './participant-payment-form'
 import { ParticipantExtraSeats, type ExtraSeatAction } from './participant-extra-seats'
+import { RegisterSurplusRefund } from './register-surplus-refund'
 
 type Row = { profile: MatrixData['perfilesInscritos'][number]; totals: ReturnType<typeof getParticipantTotals> }
 type Annulment = { type: 'cesion' | 'abono'; id: string }
@@ -118,10 +119,13 @@ function ParticipantPaymentSummary({ selected: { profile, totals }, data, busy, 
   const [expanded, setExpanded] = useState<string[]>([])
   const { canCreate, canEdit } = useModulePermissions('payments')
   const { canEdit: canManageSeats } = useModulePermissions('mesas')
+  const { canCreate: canCreateExpense } = useModulePermissions('expenses')
   const entries = getParticipantHistory(data, profile.id)
   const priority = data.paymentOrder[profile.id]
   const canRecordPromotion = canCreate && data.closingReady && totals.promotionDebt > 0
   const canRecordExtras = canManageSeats && totals.extrasDebt > 0
+  const canRegisterRefund = canEdit && canCreateExpense && totals.refundable > 0
+    && data.closingBalances[profile.id]?.devuelto != null
   const closeForm = () => setExpanded([])
   return <div className="flex flex-col gap-4">
     <dl className="flex flex-col gap-1.5 rounded-lg border border-foreground/10 bg-background/40 p-3 tabular-nums">
@@ -129,11 +133,14 @@ function ParticipantPaymentSummary({ selected: { profile, totals }, data, busy, 
       <div className="flex justify-between gap-2"><dt>Pendiente de promoción</dt><dd>{formatMoney(totals.promotionDebt)}</dd></div>
       <div className="flex justify-between gap-2"><dt>Pendiente de extras</dt><dd>{formatMoney(totals.extrasDebt)}</dd></div>
       {totals.refundable > 0 && <div className="flex justify-between gap-2 text-event-transfer"><dt>Por devolver</dt><dd>{formatMoney(totals.refundable)}</dd></div>}
+      {totals.refunded > 0 && <div className="flex justify-between gap-2"><dt>Devuelto</dt><dd>{formatMoney(totals.refunded)}</dd></div>}
       {totals.extrasApplied > 0 && <div className="flex justify-between gap-2"><dt>Excedente aplicado a extras</dt><dd>{formatMoney(totals.extrasApplied)}</dd></div>}
     </dl>
     <Accordion className="gap-2" value={expanded} onValueChange={(values, event) => { if (busy) event.cancel(); else setExpanded(values) }}>
       {profile.activo && data.closingReady && (canEdit || canManageSeats) && <ApplyExtrasCredit profileId={profile.id}
         totals={totals} busy={busy} onAction={onAction} onSaved={closeForm} />}
+      {canRegisterRefund && <RegisterSurplusRefund profileId={profile.id} refundable={totals.refundable}
+        busy={busy} onAction={onAction} onSaved={closeForm} />}
       {(canRecordPromotion || canRecordExtras) && <AccordionItem value="pay" className="rounded-lg border border-foreground/15 bg-background/35">
         <AccordionTrigger className="bg-primary font-semibold text-primary-foreground hover:bg-primary/90 aria-expanded:bg-transparent aria-expanded:text-foreground">
           <BanknoteIcon className="size-4 shrink-0" aria-hidden="true" />Registrar pago

@@ -27,6 +27,7 @@ export function getParticipantTotals(data: MatrixData, profileId: string) {
     extrasAssignable: Number(balance?.maximo_asignable ?? 0),
     extrasAssigned: Number(balance?.asignado_extras ?? 0),
     refundable: Number(balance?.por_devolver ?? 0),
+    refunded: Number(balance?.devuelto ?? 0),
     totalExpected: promotionExpected + extrasExpected,
     totalPaid: Number(balance?.total_abonado ?? 0),
     totalDebt: Math.round((promotionDebt + extrasDebt) * 100) / 100,

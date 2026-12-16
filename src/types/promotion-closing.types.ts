@@ -23,4 +23,5 @@ export type PromotionClosingBalance = {
   total_abonado: number
   saldo_extras: number
   por_devolver: number
+  devuelto?: number
 }

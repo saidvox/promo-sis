@@ -658,6 +658,10 @@ export type Database = {
         Args: { p_perfil_id: string; p_monto: number; p_anterior: number }
         Returns: undefined
       }
+      registrar_devolucion_excedente: {
+        Args: { p_id: string; p_perfil_id: string; p_monto: number; p_fecha: string; p_referencia: string }
+        Returns: undefined
+      }
       preparar_mesas_evento: { Args: never; Returns: undefined }
       actualizar_mesa_evento: {
         Args: { p_perfil_id: string; p_version: number; p_extras: number; p_notas: string }
