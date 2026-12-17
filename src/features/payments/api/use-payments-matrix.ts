@@ -31,7 +31,7 @@ export type MatrixData = {
   closingReady: boolean
   paymentOrder: Record<string, PaymentPriority>
   extrasPayments: MesaAbono[]
-  extraSeats: Record<string, { extras_usados: number; disponibles: number } | undefined>
+  extraSeats: Record<string, { extras_usados: number } | undefined>
 }
 
 function buildQuotasMap(quotas: CuotaRow[]) {

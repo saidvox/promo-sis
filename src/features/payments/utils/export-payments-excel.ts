@@ -53,7 +53,7 @@ export async function exportPaymentsExcel(data: MatrixData) {
     for (const entry of getParticipantHistory(data, profile.id)) {
       history.addRow([
         profile.nombre_completo, profile.codigo_u, formatPaymentDateForExport(toPaymentDay(entry.date), toPaymentSecond(entry.date)),
-        entry.concept, entry.note, entry.amount, entry.ignored ? 'Sin efecto' : 'Registrado',
+        entry.concept, entry.note, entry.amount, entry.annulled ? 'Anulado' : entry.ignored ? 'Sin efecto' : 'Registrado',
       ])
     }
   }

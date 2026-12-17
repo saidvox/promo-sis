@@ -1,12 +1,11 @@
 import useSWR, { mutate } from 'swr'
 import { supabase } from '@/lib/supabase/client'
-import type { MesaResumen, MesaAsiento, MesaCesion, MesaAbono, MesaInvitado, MesaCuenta, SalonObjeto } from '@/types/mesas.types'
+import type { MesaResumen, MesaAsiento, MesaAbono, MesaInvitado, MesaCuenta, SalonObjeto } from '@/types/mesas.types'
 
 export type MesasData = {
   resumen: MesaResumen[]
   objetos: SalonObjeto[]
   asientos: MesaAsiento[]
-  cesiones: MesaCesion[]
   abonos: MesaAbono[]
   invitados: MesaInvitado[]
   cuentas: MesaCuenta[]
@@ -19,7 +18,6 @@ async function fetchMesas(): Promise<MesasData> {
     supabase.from('mesas_resumen').select('*'),
     supabase.from('salon_objetos').select('*').order('nombre'),
     supabase.from('mesa_asientos').select('*'),
-    supabase.from('mesa_cesiones').select('*').order('created_at', { ascending: false }),
     supabase.from('mesa_abonos').select('*').order('created_at', { ascending: false }),
     supabase.from('mesa_invitados').select('*'),
     supabase.from('mesa_cuentas_sistema').select('*'),
@@ -29,10 +27,9 @@ async function fetchMesas(): Promise<MesasData> {
     resumen: results[0].data ?? [],
     objetos: results[1].data ?? [],
     asientos: results[2].data ?? [],
-    cesiones: results[3].data ?? [],
-    abonos: results[4].data ?? [],
-    invitados: results[5].data ?? [],
-    cuentas: results[6].data ?? [],
+    abonos: results[3].data ?? [],
+    invitados: results[4].data ?? [],
+    cuentas: results[5].data ?? [],
   }
 }
 

@@ -15,6 +15,8 @@ export type HistoryEntry = {
   note: string | null
   amount: number
   ignored?: boolean
+  annulled?: boolean
+  annulAmount?: number
   voucher?: string | null
   inscription?: boolean
   dateTarget?: PaymentDateTarget
@@ -72,13 +74,17 @@ export function getParticipantHistory(data: Pick<MatrixData, 'inscripcionesDetai
   }
 
   const closingById = new Map<string, MatrixData['closingPayments'][number]>()
+  const activeExtras = new Map(data.extrasPayments
+    .filter((entry) => entry.perfil_id === profileId && !entry.anulado)
+    .map((entry) => [entry.id, Number(entry.monto)]))
   for (const payment of data.closingPayments) if (payment.perfil_id === profileId) {
     closingById.set(payment.id, payment)
     entries.push({
       id: payment.id, date: payment.fecha_abono ?? payment.fecha, concept: 'Abono de promoción',
       kind: 'promotion', note: payment.referencia, amount: payment.monto,
-      voucher: payment.voucher_path,
-      dateTarget: payment.fecha_abono !== undefined ? { type: 'cierre', id: payment.id } : undefined,
+      voucher: payment.voucher_path, ignored: payment.anulado, annulled: payment.anulado,
+      annulAmount: payment.anulado === false ? Number(payment.monto) + (activeExtras.get(payment.id) ?? 0) : undefined,
+      dateTarget: !payment.anulado && payment.fecha_abono !== undefined ? { type: 'cierre', id: payment.id } : undefined,
     })
   }
 
@@ -89,7 +95,9 @@ export function getParticipantHistory(data: Pick<MatrixData, 'inscripcionesDetai
       date: closing ? closing.fecha_abono ?? closing.fecha : effectivePaymentDate(payment.created_at, payment.fecha_abono),
       concept: 'Pago de extras', kind: 'extra',
       note: [payment.metodo, payment.referencia].filter(Boolean).join(' · '),
-      amount: payment.monto, ignored: payment.anulado, voucher: payment.voucher_path ?? closing?.voucher_path,
+      amount: payment.monto, ignored: payment.anulado, annulled: payment.anulado,
+      annulAmount: !payment.anulado && !closing ? payment.monto : undefined,
+      voucher: payment.voucher_path ?? closing?.voucher_path,
       dateTarget: !payment.anulado && !closing && payment.fecha_abono !== undefined
         ? { type: 'extras', id: payment.id } : undefined,
     })

@@ -1,8 +1,7 @@
-import { lazy, Suspense, useState, type ReactNode } from 'react'
-import { BanknoteIcon, CalendarIcon, HistoryIcon, ImageIcon, XIcon } from 'lucide-react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { BanknoteIcon, CalendarIcon, CircleXIcon, HistoryIcon, ImageIcon, XIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
@@ -11,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useModulePermissions } from '@/hooks/use-permissions'
 import { supabase } from '@/lib/supabase/client'
+import { cn } from '@/lib/utils'
 import { getMesaVoucherUrl } from '@/features/mesas/api/mesa-vouchers'
 import { useMesaAction, type MesaAction } from '@/features/mesas/api/use-mesa-action'
 import { openInscriptionVoucher } from '../utils/inscription-vouchers'
@@ -21,22 +21,20 @@ import { formatPaymentDate } from '../utils/payment-date'
 import { ApplyExtrasCredit } from './apply-extras-credit'
 import { EditPaymentDate } from './edit-payment-date'
 import { ParticipantPaymentForm } from './participant-payment-form'
-import { ParticipantExtraSeats, type ExtraSeatAction } from './participant-extra-seats'
+import { ParticipantExtraSeats } from './participant-extra-seats'
 import { RegisterSurplusRefund } from './register-surplus-refund'
 
 type Row = { profile: MatrixData['perfilesInscritos'][number]; totals: ReturnType<typeof getParticipantTotals> }
-type Annulment = { type: 'cesion' | 'abono'; id: string }
-export type ParticipantDetail = { id: string; section: 'pagos' | 'extras'; action?: ExtraSeatAction }
+export type ParticipantDetail = { id: string; section: 'pagos' | 'extras' }
 const FamilyGuestsContent = lazy(() => import('@/features/mesas/components/family-guests-drawer').then(({ FamilyGuestsContent }) => ({ default: FamilyGuestsContent })))
 
-export function ParticipantPaymentsDrawer({ selected, detail, data, open, onClose, onClosed, onOpenParticipant, finalFocus }: {
+export function ParticipantPaymentsDrawer({ selected, detail, data, open, onClose, onClosed, finalFocus }: {
   selected?: Row
   detail: ParticipantDetail | null
   data: MatrixData
   open: boolean
   onClose: () => void
   onClosed: () => void
-  onOpenParticipant: (id: string) => void
   finalFocus: () => HTMLElement | false
 }) {
   const mobile = useIsMobile()
@@ -50,19 +48,17 @@ export function ParticipantPaymentsDrawer({ selected, detail, data, open, onClos
         <DrawerDescription>{selected ? selected.profile.codigo_u || selected.profile.dni : 'Participante de la promoción'}</DrawerDescription>
         <DrawerClose render={<Button variant="outline" size="icon" className="absolute top-3 right-4 size-11 sm:right-5 sm:size-9" disabled={busy} aria-label="Cerrar detalle del participante" />}><XIcon /></DrawerClose>
       </DrawerHeader>
-      {selected && detail ? <ParticipantDetails key={selected.profile.id} selected={selected} detail={detail} data={data} busy={busy} onAction={onAction} onOpenParticipant={onOpenParticipant} /> :
+      {selected && detail ? <ParticipantDetails key={selected.profile.id} selected={selected} detail={detail} data={data} busy={busy} onAction={onAction} /> :
         <p className="p-5 text-sm text-muted-foreground">El participante no está disponible en el cierre de pagos.</p>}
     </DrawerContent>
   </Drawer>
 }
 
-function ParticipantDetails({ selected, detail, data, busy, onAction, onOpenParticipant }: {
-  selected: Row; detail: ParticipantDetail; data: MatrixData; busy: boolean; onAction: MesaAction; onOpenParticipant: (id: string) => void
+function ParticipantDetails({ selected, detail, data, busy, onAction }: {
+  selected: Row; detail: ParticipantDetail; data: MatrixData; busy: boolean; onAction: MesaAction
 }) {
   const { profile, totals } = selected
   const { canView: canViewGuests } = useModulePermissions('mesas')
-  const [annulment, setAnnulment] = useState<Annulment | null>(null)
-  const [extraAction, setExtraAction] = useState(detail.action)
   const [guestsVisited, setGuestsVisited] = useState(false)
   const rank = data.paymentOrder[profile.id]?.rank
   const extras = data.extraSeats[profile.id]?.extras_usados ?? 0
@@ -70,7 +66,6 @@ function ParticipantDetails({ selected, detail, data, busy, onAction, onOpenPart
     <Tabs defaultValue={detail.section} className="min-h-0 flex-1 flex-col gap-0" onValueChange={(value, event) => {
       if (busy) { event.cancel(); return }
       if (value === 'invitados') setGuestsVisited(true)
-      setExtraAction(undefined)
     }}>
       <div className="flex shrink-0 flex-col gap-3 border-b border-foreground/10 px-4 pt-3 pb-2.5 sm:px-5">
         <dl className="grid grid-cols-[1.2fr_1fr_1fr] divide-x overflow-hidden rounded-lg border border-foreground/10 bg-background/45 tabular-nums">
@@ -85,41 +80,24 @@ function ParticipantDetails({ selected, detail, data, busy, onAction, onOpenPart
         </TabsList>
       </div>
       <TabsContent value="pagos" className="custom-scrollbar min-h-0 overflow-y-auto p-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-180 sm:p-5">
-        <ParticipantPaymentSummary selected={selected} data={data} busy={busy} onAction={onAction} onAnnul={(id) => setAnnulment({ type: 'abono', id })} />
+        <ParticipantPaymentSummary selected={selected} data={data} busy={busy} onAction={onAction} />
       </TabsContent>
       <TabsContent value="extras" className="custom-scrollbar min-h-0 overflow-y-auto p-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-180 sm:p-5">
-        <ParticipantExtraSeats profile={profile} profiles={data.perfilesInscritos} action={extraAction} onActionChange={setExtraAction} busy={busy} onAction={onAction}
-          onOpenParticipant={onOpenParticipant} onAnnul={(id) => setAnnulment({ type: 'cesion', id })} />
+        <ParticipantExtraSeats profile={profile} busy={busy} onAction={onAction} />
       </TabsContent>
       {canViewGuests && <TabsContent value="invitados" keepMounted className="custom-scrollbar min-h-0 overflow-y-auto p-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-180 sm:p-5">
         {guestsVisited && <Suspense fallback={<Skeleton className="h-24" />}><FamilyGuestsContent profile={profile} open /></Suspense>}
       </TabsContent>}
     </Tabs>
-    <AlertDialog open={Boolean(annulment)} onOpenChange={(open) => { if (!open && !busy) setAnnulment(null) }}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{annulment?.type === 'cesion' ? '¿Anular esta cesión?' : '¿Anular este pago de extras?'}</AlertDialogTitle>
-          <AlertDialogDescription>{annulment?.type === 'cesion' ? 'Los cupos libres regresarán a la familia de origen. Si ya se usaron, reduce primero los extras en uso de la familia que los recibió.' : 'El importe se retirará del saldo abonado. El pago seguirá visible en el historial como anulado.'}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy} className="min-h-11 md:min-h-9">Conservar registro</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" className="min-h-11 md:min-h-9" disabled={busy} onClick={async () => {
-            if (!annulment) return
-            const saved = await onAction(() => supabase.rpc('anular_registro_mesa', { p_tipo: annulment.type, p_id: annulment.id }), 'Registro anulado')
-            if (saved) setAnnulment(null)
-          }}>Anular registro</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   </>
 }
 
-function ParticipantPaymentSummary({ selected: { profile, totals }, data, busy, onAction, onAnnul }: {
-  selected: Row; data: MatrixData; busy: boolean; onAction: MesaAction; onAnnul: (id: string) => void
+function ParticipantPaymentSummary({ selected: { profile, totals }, data, busy, onAction }: {
+  selected: Row; data: MatrixData; busy: boolean; onAction: MesaAction
 }) {
   const [expanded, setExpanded] = useState<string[]>([])
-  const [editingDate, setEditingDate] = useState<string | null>(null)
-  const { canCreate, canEdit } = useModulePermissions('payments')
+  const [historyAction, setHistoryAction] = useState<{ key: string; type: 'date' | 'annul' } | null>(null)
+  const { canCreate, canEdit, canDelete } = useModulePermissions('payments')
   const { canEdit: canManageSeats } = useModulePermissions('mesas')
   const { canCreate: canCreateExpense } = useModulePermissions('expenses')
   const entries = getParticipantHistory(data, profile.id)
@@ -141,7 +119,7 @@ function ParticipantPaymentSummary({ selected: { profile, totals }, data, busy, 
     <Accordion className="gap-2" value={expanded} onValueChange={(values, event) => {
       if (busy) { event.cancel(); return }
       setExpanded(values)
-      if (!values.includes('history')) setEditingDate(null)
+      if (!values.includes('history')) setHistoryAction(null)
     }}>
       {profile.activo && data.closingReady && (canEdit || canManageSeats) && <ApplyExtrasCredit profileId={profile.id}
         totals={totals} busy={busy} onAction={onAction} onSaved={closeForm} />}
@@ -173,17 +151,44 @@ function ParticipantPaymentSummary({ selected: { profile, totals }, data, busy, 
             <ul className="flex flex-col gap-2">{entries.map((entry) => {
               const key = entry.kind + '-' + entry.id
               const target = canEdit ? entry.dateTarget : undefined
-              const editor = target && editingDate === key
-                ? <EditPaymentDate profileId={profile.id} target={target} recordedDate={entry.date}
-                  busy={busy} onAction={onAction} onClose={() => setEditingDate(null)} />
-                : null
+              const canAnnul = entry.annulAmount !== undefined && (entry.kind === 'extra' ? canManageSeats : canDelete)
+              const action = historyAction?.key === key ? historyAction.type : undefined
+              const closeEditor = () => setHistoryAction(null)
+              let editor: ReactNode = null
+              if (target && action === 'date') editor = <EditPaymentDate profileId={profile.id} target={target}
+                recordedDate={entry.date} busy={busy} onAction={onAction} onClose={closeEditor} />
+              if (canAnnul && action === 'annul') editor = <ConfirmAnnulPayment entry={entry} profileId={profile.id}
+                busy={busy} onAction={onAction} onClose={closeEditor} />
               return <HistoryItem key={key} entry={entry} editor={editor} busy={busy}
-                onEditDate={target && !editor ? () => setEditingDate(key) : undefined}
-                onAnnul={entry.kind === 'extra' && !entry.ignored && canManageSeats && !editor ? () => onAnnul(entry.id) : undefined} />
+                onEditDate={target && !editor ? () => setHistoryAction({ key, type: 'date' }) : undefined}
+                onAnnul={canAnnul && !editor ? () => setHistoryAction({ key, type: 'annul' }) : undefined} />
             })}</ul>}
         </AccordionContent>
       </AccordionItem>
     </Accordion>
+  </div>
+}
+
+function ConfirmAnnulPayment({ entry, profileId, busy, onAction, onClose }: {
+  entry: HistoryEntry; profileId: string; busy: boolean; onAction: MesaAction; onClose: () => void
+}) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    heading.current?.focus()
+  }, [])
+
+  return <div className="flex flex-col gap-2">
+    <h4 ref={heading} tabIndex={-1} className="font-semibold outline-none">¿Anular este pago?</h4>
+    <p className="text-sm text-muted-foreground">Se descontarán {formatMoney(entry.annulAmount ?? entry.amount)} del total abonado. El registro y su comprobante quedarán en el historial.</p>
+    <div className="grid grid-cols-2 gap-2 md:flex md:justify-end">
+      <Button type="button" variant="outline" className="min-h-11 md:min-h-9" disabled={busy} onClick={onClose}>Volver</Button>
+      <Button type="button" variant="destructive" className="min-h-11 md:min-h-9" disabled={busy} onClick={async () => {
+        const saved = await onAction(() => entry.kind === 'extra'
+          ? supabase.rpc('anular_registro_mesa', { p_tipo: 'abono', p_id: entry.id })
+          : supabase.rpc('anular_abono_promocion', { p_id: entry.id, p_perfil_id: profileId }), 'Pago anulado')
+        if (saved) onClose()
+      }}>{busy ? 'Anulando…' : 'Anular pago'}</Button>
+    </div>
   </div>
 }
 
@@ -207,19 +212,32 @@ function HistoryItem({ entry, onAnnul, onEditDate, editor, busy }: {
     }
   }
   const date = formatPaymentDate(entry.date)
+  const hasThreeActions = Boolean(entry.voucher && onEditDate && onAnnul)
+  const actionClassName = cn(
+    'min-h-11 md:min-h-9',
+    hasThreeActions && 'max-sm:h-auto max-sm:min-h-12 max-sm:min-w-0 max-sm:flex-col max-sm:gap-1 max-sm:px-0.5 max-sm:py-1.5 max-sm:text-xs max-sm:leading-tight max-sm:whitespace-normal max-sm:has-data-[icon=inline-start]:pl-0.5',
+  )
   return <li className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 rounded-lg border border-foreground/10 bg-background/35 p-2.5 text-sm">
     <div className="min-w-0">
-      <p className="font-medium">{entry.concept} {entry.ignored && <Badge variant="secondary">{entry.kind === 'extra' ? 'Anulado' : 'Sin efecto'}</Badge>}</p>
+      <p className="font-medium">{entry.concept} {entry.ignored && <Badge variant="secondary">{entry.annulled ? 'Anulado' : 'Sin efecto'}</Badge>}</p>
       <p className="wrap-break-word text-xs text-muted-foreground">{[date, entry.note].filter(Boolean).join(' · ')}</p>
     </div>
     <span className="text-right font-semibold whitespace-nowrap tabular-nums">{formatMoney(entry.amount)}</span>
-    {(entry.voucher || onAnnul || onEditDate) && <div className="col-span-2 flex flex-wrap items-center gap-x-2 pt-1">
-      {entry.voucher && <Button variant="link" size="sm" className="min-h-11 px-0 md:min-h-8" disabled={opening} onClick={openVoucher}>
-        <ImageIcon data-icon="inline-start" />Ver comprobante</Button>}
-      {onEditDate && <Button variant="ghost" size="sm" className="min-h-11 md:min-h-8" disabled={busy} onClick={onEditDate}>
+    {(entry.voucher || onAnnul || onEditDate) && <div className={cn(
+      'col-span-2 mt-1.5 flex flex-wrap items-stretch gap-1.5 border-t border-foreground/10 pt-1.5',
+      hasThreeActions && 'max-sm:grid max-sm:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)] max-sm:gap-1',
+    )}>
+      {entry.voucher && <Button type="button" variant="outline" size="sm" className={actionClassName}
+        aria-label="Ver comprobante" disabled={opening} onClick={openVoucher}>
+        <ImageIcon data-icon="inline-start" aria-hidden="true" />Comprobante
+      </Button>}
+      {onEditDate && <Button type="button" variant="ghost" size="sm" className={actionClassName} disabled={busy} onClick={onEditDate}>
         <CalendarIcon data-icon="inline-start" />Editar fecha
       </Button>}
-      {onAnnul && <Button variant="ghost" size="sm" className="ml-auto min-h-11 md:min-h-8" disabled={busy} onClick={onAnnul}>Anular</Button>}
+      {onAnnul && <Button type="button" variant="ghost" size="sm" className={cn(actionClassName, 'text-destructive hover:text-destructive')}
+        disabled={busy} onClick={onAnnul}>
+        <CircleXIcon data-icon="inline-start" aria-hidden="true" />Anular pago
+      </Button>}
     </div>}
     {editor && <div className="col-span-2 mt-2 border-t pt-2">{editor}</div>}
   </li>

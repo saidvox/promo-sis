@@ -649,6 +649,7 @@ export type Database = {
       mesas_resumen: { Row: MesaResumen; Relationships: [] }
     }
     Functions: {
+      anular_abono_promocion: { Args: { p_id: string; p_perfil_id: string }; Returns: undefined }
       editar_fecha_abono: {
         Args: { p_tipo: string; p_id: string; p_perfil_id: string; p_fecha: string; p_fecha_anterior: string | null }
         Returns: undefined

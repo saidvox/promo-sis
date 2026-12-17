@@ -4,6 +4,7 @@ export type PromotionClosingPayment = {
   monto: number
   fecha: string
   fecha_abono?: string | null
+  anulado?: boolean
   referencia: string
   voucher_path: string | null
   created_at: string

@@ -36,7 +36,7 @@ async function fetchDashboardStats(): Promise<DashboardStats> {
   const activityBenefit = (activities.data ?? []).reduce((sum, row) => sum + Number(row.total_beneficio ?? 0), 0)
   const appliedBenefit = (benefits.data ?? []).reduce((sum, row) => sum + Number(row.monto), 0)
   const totalExtras = (extras.data ?? []).reduce((sum, row) => sum + Number(row.monto), 0)
-  const totalClosing = closing?.payments.reduce((sum, row) => sum + Number(row.monto), 0) ?? 0
+  const totalClosing = closing?.payments.reduce((sum, row) => sum + (row.anulado ? 0 : Number(row.monto)), 0) ?? 0
   const totalIncome = totalPagos + totalInscripciones + activityPromotion
     + Math.max(0, activityBenefit - appliedBenefit) + totalExtras + totalClosing
   const totalExpenses = (expenses.data ?? []).reduce((sum, row) => sum + row.monto_abono, 0)

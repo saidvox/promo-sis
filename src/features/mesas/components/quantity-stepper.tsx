@@ -1,22 +1,42 @@
 import { MinusIcon, PlusIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 
-export function QuantityStepper({ value, min = 0, max, onChange, disabled, label }: {
-  value: number; min?: number; max: number; onChange: (value: number) => void
-  disabled?: boolean; label: string
+export function QuantityStepper({ id, value, fallback, min, max, onChange, disabled, invalid, describedBy }: {
+  id: string
+  value: string
+  fallback: number
+  min: number
+  max: number
+  onChange: (value: string) => void
+  disabled: boolean
+  invalid: boolean
+  describedBy?: string
 }) {
-  const change = (next: number) => onChange(Math.min(max, Math.max(min, next)))
+  const parsed = /^\d+$/.test(value) ? Number(value) : NaN
+  const current = Number.isSafeInteger(parsed) ? parsed : fallback
+  const step = (delta: number) => onChange(String(Math.min(max, Math.max(min, current + delta))))
   return (
-    <div className="flex items-center justify-between gap-5 rounded-xl border bg-muted/30 p-3" role="group" aria-label={label}>
-      <Button variant="outline" size="icon-lg" className="size-11 md:size-10" type="button" aria-label={`Disminuir ${label.toLowerCase()}`} disabled={disabled || value <= min} onClick={() => change(value - 1)}><MinusIcon /></Button>
-      <output role="spinbutton" tabIndex={disabled ? -1 : 0} aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={value} aria-disabled={disabled} className="min-w-12 text-center text-3xl font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring" onKeyDown={(event) => {
-        if (disabled) return
-        if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+    <div className="flex items-center justify-center gap-3">
+      <Button variant="secondary" size="icon-lg" className="size-11 rounded-full motion-safe:active:scale-95"
+        type="button" aria-label="Disminuir extras" aria-controls={id} disabled={disabled || current <= min} onClick={() => step(-1)}>
+        <MinusIcon aria-hidden="true" />
+      </Button>
+      <Input id={id} type="text" inputMode="numeric" autoComplete="off" value={value}
+        role="spinbutton" aria-valuemin={min} aria-valuemax={max} aria-valuenow={!invalid && value !== '' ? current : undefined}
+        aria-invalid={invalid} aria-describedby={describedBy} disabled={disabled}
+        className="h-12 w-20 rounded-md border-0 bg-transparent px-1 text-center text-3xl font-semibold tabular-nums shadow-none focus-visible:ring-2 aria-invalid:ring-0 disabled:bg-transparent md:text-3xl dark:bg-transparent dark:aria-invalid:ring-0 dark:disabled:bg-transparent"
+        onChange={(event) => onChange(event.target.value)}
+        onFocus={(event) => event.currentTarget.select()}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
           event.preventDefault()
-          change(value + (event.key === 'ArrowUp' ? 1 : -1))
-        }
-      }}>{value}</output>
-      <Button variant="outline" size="icon-lg" className="size-11 md:size-10" type="button" aria-label={`Aumentar ${label.toLowerCase()}`} disabled={disabled || value >= max} onClick={() => change(value + 1)}><PlusIcon /></Button>
+          step(event.key === 'ArrowUp' ? 1 : -1)
+        }} />
+      <Button variant="secondary" size="icon-lg" className="size-11 rounded-full motion-safe:active:scale-95"
+        type="button" aria-label="Aumentar extras" aria-controls={id} disabled={disabled || current >= max} onClick={() => step(1)}>
+        <PlusIcon aria-hidden="true" />
+      </Button>
     </div>
   )
 }

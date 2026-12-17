@@ -69,7 +69,7 @@ export function ParticipantPaymentForm({ profileId, promotionDebt, extrasDebt, c
     <FieldGroup className="gap-3">
       {canChoose && <Field>
         <FieldLabel id={fieldId + '-scope'}>Aplicar a</FieldLabel>
-        <Select items={scopes} value={scope} disabled={busy} onValueChange={(value) => { if (value) { setScope(value); setAmount(null) } }}>
+        <Select items={scopes} value={scope} disabled={busy} onValueChange={(value) => { if (value) setScope(value) }}>
           <SelectTrigger className="min-h-11 w-full md:min-h-9" aria-labelledby={fieldId + '-scope'}><SelectValue /></SelectTrigger>
           <SelectContent alignItemWithTrigger={false} className="motion-reduce:animate-none"><SelectGroup>{scopes.map((item) => <SelectItem className="min-h-10 md:min-h-8" key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectGroup></SelectContent>
         </Select>

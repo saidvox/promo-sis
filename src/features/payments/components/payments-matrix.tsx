@@ -149,8 +149,7 @@ export function PaymentsMatrix({ initialParticipantId, clearInitialParticipant }
             const rank = data.paymentOrder[profile.id]?.rank
             const extras = data.extraSeats[profile.id]
             const used = extras?.extras_usados ?? 0
-            const free = extras?.disponibles ?? 0
-            const extrasLabel = `${used} en uso · ${free} ${free === 1 ? 'libre' : 'libres'}`
+            const extrasLabel = `${used} en uso`
             return <TableRow key={profile.id} className="group/participant relative isolate hover:bg-accent/55 focus-within:bg-accent/60 motion-reduce:transition-none" data-state={selected?.profile.id === profile.id ? 'selected' : undefined}>
               <TableCell className="min-w-0 py-2 pl-3 whitespace-normal">
                 <span className="block font-semibold leading-tight">{profile.nombre_completo}</span>
@@ -189,7 +188,6 @@ export function PaymentsMatrix({ initialParticipantId, clearInitialParticipant }
     </div>
 
     <ParticipantPaymentsDrawer selected={selected} detail={detail} data={data} open={detailOpen}
-      onOpenParticipant={(id) => openDetail({ id, section: 'extras', action: 'edit' })}
       onClose={() => setDetailOpen(false)}
       onClosed={() => { setDetail(null); if (initialParticipantId) clearInitialParticipant() }}
       finalFocus={() => detailTrigger.current?.isConnected ? detailTrigger.current : searchInput.current ?? false} />
