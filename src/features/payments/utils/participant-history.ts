@@ -10,19 +10,19 @@ export type HistoryEntry = {
   id: string
   date: string | null
   concept: string
-  kind: 'promotion' | 'extra' | 'benefit'
+  kind: 'promotion' | 'extra' | 'benefit' | 'refund'
   historicalDate?: boolean
   note: string | null
   amount: number
   ignored?: boolean
   annulled?: boolean
-  annulAmount?: number
+  annulment?: { amount: number; recordedAt: string }
   voucher?: string | null
   inscription?: boolean
   dateTarget?: PaymentDateTarget
 }
 
-export function getParticipantHistory(data: Pick<MatrixData, 'inscripcionesDetailMap' | 'pagosMap' | 'paymentMovementsMap' | 'cuotasPorMes' | 'closingPayments' | 'extrasPayments'>, profileId: string): HistoryEntry[] {
+export function getParticipantHistory(data: Pick<MatrixData, 'inscripcionesDetailMap' | 'pagosMap' | 'paymentMovementsMap' | 'cuotasPorMes' | 'closingPayments' | 'extrasPayments' | 'refunds'>, profileId: string): HistoryEntry[] {
   const entries: HistoryEntry[] = []
   const inscription = data.inscripcionesDetailMap[profileId]
   if (inscription) entries.push({
@@ -83,7 +83,9 @@ export function getParticipantHistory(data: Pick<MatrixData, 'inscripcionesDetai
       id: payment.id, date: payment.fecha_abono ?? payment.fecha, concept: 'Abono de promoción',
       kind: 'promotion', note: payment.referencia, amount: payment.monto,
       voucher: payment.voucher_path, ignored: payment.anulado, annulled: payment.anulado,
-      annulAmount: payment.anulado === false ? Number(payment.monto) + (activeExtras.get(payment.id) ?? 0) : undefined,
+      annulment: payment.anulado === false ? {
+        amount: Number(payment.monto) + (activeExtras.get(payment.id) ?? 0), recordedAt: payment.created_at,
+      } : undefined,
       dateTarget: !payment.anulado && payment.fecha_abono !== undefined ? { type: 'cierre', id: payment.id } : undefined,
     })
   }
@@ -96,10 +98,17 @@ export function getParticipantHistory(data: Pick<MatrixData, 'inscripcionesDetai
       concept: 'Pago de extras', kind: 'extra',
       note: [payment.metodo, payment.referencia].filter(Boolean).join(' · '),
       amount: payment.monto, ignored: payment.anulado, annulled: payment.anulado,
-      annulAmount: !payment.anulado && !closing ? payment.monto : undefined,
+      annulment: !payment.anulado && !closing ? { amount: payment.monto, recordedAt: payment.created_at } : undefined,
       voucher: payment.voucher_path ?? closing?.voucher_path,
       dateTarget: !payment.anulado && !closing && payment.fecha_abono !== undefined
         ? { type: 'extras', id: payment.id } : undefined,
+    })
+  }
+
+  for (const refund of data.refunds) if (refund.perfil_id === profileId) {
+    entries.push({
+      id: refund.id, date: refund.fecha, concept: 'Devolución', kind: 'refund',
+      note: refund.referencia, amount: -Number(refund.monto),
     })
   }
 

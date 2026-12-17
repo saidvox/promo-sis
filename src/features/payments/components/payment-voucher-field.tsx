@@ -66,7 +66,9 @@ async function compressVoucher(file: File) {
   }
 }
 
-export function PaymentVoucherField({ disabled, onChange }: { disabled: boolean; onChange: (file: File | null, blocked: boolean) => void }) {
+export function PaymentVoucherField({ required = false, disabled, onChange }: {
+  required?: boolean; disabled: boolean; onChange: (file: File | null, blocked: boolean) => void
+}) {
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
   const filesInput = useRef<HTMLInputElement>(null)
@@ -147,7 +149,7 @@ export function PaymentVoucherField({ disabled, onChange }: { disabled: boolean;
   const description = `${id}-${visibleError ? 'error' : 'description'}${file && preview ? ` ${id}-file` : ''}`
   const preparationLabel = preparation === 'compressing' ? 'Comprimiendo imagen…' : 'Preparando imagen…'
   return <Field>
-    <FieldLabel htmlFor={id}>Imagen del comprobante (opcional)</FieldLabel>
+    <FieldLabel id={id + '-label'} htmlFor={id}>Imagen del comprobante ({required ? 'obligatorio' : 'opcional'})</FieldLabel>
     <Input id={id} ref={input} type="file" className="sr-only" tabIndex={-1} accept={VOUCHER_TYPES} disabled={disabled} aria-invalid={Boolean(visibleError)}
       aria-describedby={description} onClick={(event) => { if (locked) event.preventDefault() }} onChange={pickFile} />
     {/* An unrestricted native input lets Android open its general file chooser. The bytes are still validated. */}
@@ -184,7 +186,8 @@ export function PaymentVoucherField({ disabled, onChange }: { disabled: boolean;
       }}>
       <Button type="button" variant="outline" className="h-auto min-h-20 w-full justify-start gap-3 whitespace-normal border-dashed px-3 py-3 text-left text-foreground data-[dragging=true]:border-solid data-[dragging=true]:border-event-transfer data-[dragging=true]:bg-event-transfer/10 data-[dragging=true]:text-event-transfer motion-reduce:transition-none"
         data-dragging={activeDrag || undefined} disabled={locked} onClick={() => input.current?.click()}
-        aria-label={file ? 'Cambiar imagen del comprobante' : 'Adjuntar imagen del comprobante'} aria-describedby={description}>
+        aria-label={file ? 'Cambiar imagen del comprobante' : 'Adjuntar imagen del comprobante'}
+        aria-describedby={required ? `${id}-label ${description}` : description}>
         {preview && !activeDrag ? <img className="size-12 shrink-0 rounded-md bg-muted object-contain" src={preview} alt="Vista previa del comprobante" draggable={false} /> :
           <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><ImageUpIcon aria-hidden="true" /></span>}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">

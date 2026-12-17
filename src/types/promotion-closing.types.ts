@@ -10,6 +10,15 @@ export type PromotionClosingPayment = {
   created_at: string
 }
 
+export type PromotionRefund = {
+  id: string
+  perfil_id: string
+  monto: number
+  fecha: string
+  referencia: string
+  created_at: string
+}
+
 export type PromotionClosingBalance = {
   perfil_id: string
   activo: boolean

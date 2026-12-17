@@ -1,10 +1,10 @@
 import useSWR from 'swr'
 import { buildPaymentOrder, type PaymentPriority } from '../utils/payment-order'
-import { balancesFromExistingPayments, fetchClosingSnapshot, fetchExistingExtraCosts } from './closing-balances'
+import { balancesFromExistingPayments, fetchClosingSnapshot, fetchExistingExtraCosts, fetchPromotionRefunds } from './closing-balances'
 import { supabase } from '@/lib/supabase/client'
 import type { Database } from '@/types/database.types'
 import type { MesaAbono } from '@/types/mesas.types'
-import type { PromotionClosingBalance, PromotionClosingPayment } from '@/types/promotion-closing.types'
+import type { PromotionClosingBalance, PromotionClosingPayment, PromotionRefund } from '@/types/promotion-closing.types'
 
 type PerfilRow = Pick<Database['public']['Tables']['perfiles']['Row'], 'id' | 'nombre_completo' | 'dni' | 'rol' | 'codigo_u' | 'activo'> & { inscrito?: boolean }
 type CuotaRow = Pick<Database['public']['Tables']['config_cuotas']['Row'], 'id' | 'mes_nombre' | 'monto' | 'fecha_vencimiento'>
@@ -31,6 +31,7 @@ export type MatrixData = {
   closingReady: boolean
   paymentOrder: Record<string, PaymentPriority>
   extrasPayments: MesaAbono[]
+  refunds: Omit<PromotionRefund, 'created_at'>[]
   extraSeats: Record<string, { extras_usados: number } | undefined>
 }
 
@@ -81,7 +82,7 @@ function buildEnrollmentDetails(enrollments: InscripcionLiteRow[]) {
  */
 export const usePaymentsMatrix = (refreshInterval = 0) => {
   const fetcher = async (): Promise<MatrixData> => {
-    const [perfilesResult, inscripcionesResult, cuotasResult, pagosResult, movementsResult, closing, extrasPayments, extraSeats] = await Promise.all([
+    const [perfilesResult, inscripcionesResult, cuotasResult, pagosResult, movementsResult, closing, extrasPayments, refunds, extraSeats] = await Promise.all([
       supabase
         .from('perfiles')
         .select('id, nombre_completo, dni, rol, codigo_u, activo')
@@ -106,6 +107,7 @@ export const usePaymentsMatrix = (refreshInterval = 0) => {
         .order('created_at', { ascending: true }),
       fetchClosingSnapshot(),
       supabase.from('mesa_abonos').select('*').order('created_at', { ascending: false }),
+      fetchPromotionRefunds(),
       fetchExistingExtraCosts(),
     ])
 
@@ -146,6 +148,7 @@ export const usePaymentsMatrix = (refreshInterval = 0) => {
       closingPayments: closing?.payments ?? [],
       closingReady: closing !== null,
       extrasPayments: extrasPayments.data,
+      refunds,
       extraSeats: Object.fromEntries(extraSeats.map((row) => [row.perfil_id, row])),
     }
     return { ...matrix, paymentOrder: buildPaymentOrder(matrix) }

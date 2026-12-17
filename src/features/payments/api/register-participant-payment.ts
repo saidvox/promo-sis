@@ -4,6 +4,9 @@ import { discardRejectedVoucher, registerMesaPayment, uploadPaymentVoucher } fro
 export async function registerParticipantPayment(input: {
   id: string; profileId: string; promotion: number; extras: number; date: string; method: string; reference: string; file: File | null
 }) {
+  if (input.extras > 0 && !input.file) {
+    return { error: { message: 'Adjunta la imagen del comprobante para registrar el pago de extras.' } }
+  }
   if (!input.promotion) return registerMesaPayment({ ...input, amount: input.extras })
 
   const upload = await uploadPaymentVoucher(input, 'cierre')

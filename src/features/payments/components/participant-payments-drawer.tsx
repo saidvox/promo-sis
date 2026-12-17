@@ -17,7 +17,7 @@ import { openInscriptionVoucher } from '../utils/inscription-vouchers'
 import type { MatrixData } from '../api/use-payments-matrix'
 import { formatMoney, type getParticipantTotals } from '../utils/participant-totals'
 import { getParticipantHistory, type HistoryEntry } from '../utils/participant-history'
-import { formatPaymentDate } from '../utils/payment-date'
+import { formatPaymentDate, toPaymentDay } from '../utils/payment-date'
 import { ApplyExtrasCredit } from './apply-extras-credit'
 import { EditPaymentDate } from './edit-payment-date'
 import { ParticipantPaymentForm } from './participant-payment-form'
@@ -97,6 +97,7 @@ function ParticipantPaymentSummary({ selected: { profile, totals }, data, busy, 
 }) {
   const [expanded, setExpanded] = useState<string[]>([])
   const [historyAction, setHistoryAction] = useState<{ key: string; type: 'date' | 'annul' } | null>(null)
+  const [today, setToday] = useState(() => toPaymentDay(new Date().toISOString()))
   const { canCreate, canEdit, canDelete } = useModulePermissions('payments')
   const { canEdit: canManageSeats } = useModulePermissions('mesas')
   const { canCreate: canCreateExpense } = useModulePermissions('expenses')
@@ -106,16 +107,47 @@ function ParticipantPaymentSummary({ selected: { profile, totals }, data, busy, 
   const canRecordExtras = canManageSeats && totals.extrasDebt > 0
   const canRegisterRefund = canEdit && canCreateExpense && totals.refundable > 0
     && data.closingBalances[profile.id]?.devuelto != null
+  const canManageAnnulment = (entry: HistoryEntry) => entry.kind === 'extra' ? canManageSeats : canDelete
+  const hasExpiredAnnulment = entries.some((entry) => entry.annulment && canManageAnnulment(entry)
+    && toPaymentDay(entry.annulment.recordedAt) !== today)
   const closeForm = () => setExpanded([])
+
+  useEffect(() => {
+    if (!today) return
+    const midnight = Date.parse(today + 'T00:00:00-05:00') + 86_400_000
+    const timeout = window.setTimeout(() => setToday(toPaymentDay(new Date().toISOString())), Math.max(0, midnight - Date.now()))
+    return () => window.clearTimeout(timeout)
+  }, [today])
+
   return <div className="flex flex-col gap-4">
-    <dl className="flex flex-col gap-1.5 rounded-lg border border-foreground/10 bg-background/40 p-3 tabular-nums">
-      <div className="flex justify-between gap-2"><dt>Total abonado</dt><dd className="font-semibold">{formatMoney(totals.totalPaid)}</dd></div>
-      <div className="flex justify-between gap-2"><dt>Pendiente de promoción</dt><dd>{formatMoney(totals.promotionDebt)}</dd></div>
-      <div className="flex justify-between gap-2"><dt>Pendiente de extras</dt><dd>{formatMoney(totals.extrasDebt)}</dd></div>
-      {totals.refundable > 0 && <div className="flex justify-between gap-2 text-event-transfer"><dt>Por devolver</dt><dd>{formatMoney(totals.refundable)}</dd></div>}
-      {totals.refunded > 0 && <div className="flex justify-between gap-2"><dt>Devuelto</dt><dd>{formatMoney(totals.refunded)}</dd></div>}
-      {totals.extrasApplied > 0 && <div className="flex justify-between gap-2"><dt>Excedente aplicado a extras</dt><dd>{formatMoney(totals.extrasApplied)}</dd></div>}
-    </dl>
+    <div className="space-y-2 tabular-nums">
+      <dl className="grid grid-cols-2 divide-x divide-foreground/10 rounded-lg border border-foreground/10 bg-event-paid/5">
+        <div className="p-3">
+          <dt className="text-sm text-muted-foreground">Total abonado</dt>
+          <dd className="mt-0.5 text-lg font-semibold text-event-paid">{formatMoney(totals.totalPaid)}</dd>
+        </div>
+        <div className="p-3">
+          <dt className="text-sm text-muted-foreground">Pagado en extras</dt>
+          <dd className="mt-0.5 text-lg font-semibold">{formatMoney(totals.extrasPaid)}</dd>
+        </div>
+      </dl>
+      <section aria-label="Saldo pendiente" className="rounded-lg border border-foreground/10 bg-background/35 p-3 text-sm">
+        <h3 className="font-medium">Saldo pendiente</h3>
+        <dl className="mt-2 flex flex-col gap-1.5">
+          <div className="flex justify-between gap-2">
+            <dt className="text-muted-foreground">Promoción</dt>
+            <dd className={totals.promotionDebt > 0 ? 'font-semibold text-event-extra' : undefined}>{formatMoney(totals.promotionDebt)}</dd>
+          </div>
+          <div className="flex justify-between gap-2">
+            <dt className="text-muted-foreground">Extras</dt>
+            <dd className={totals.extrasDebt > 0 ? 'font-semibold text-event-extra' : undefined}>{formatMoney(totals.extrasDebt)}</dd>
+          </div>
+        </dl>
+      </section>
+      {totals.refundable > 0 && <dl className="flex justify-between gap-2 px-3 py-1 text-sm text-event-transfer">
+        <dt>Por devolver</dt><dd className="font-semibold">{formatMoney(totals.refundable)}</dd>
+      </dl>}
+    </div>
     <Accordion className="gap-2" value={expanded} onValueChange={(values, event) => {
       if (busy) { event.cancel(); return }
       setExpanded(values)
@@ -147,11 +179,13 @@ function ParticipantPaymentSummary({ selected: { profile, totals }, data, busy, 
       <AccordionItem value="history" className="rounded-lg border border-foreground/10">
         <AccordionTrigger><HistoryIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />Historial de pagos</AccordionTrigger>
         <AccordionContent>
+          {hasExpiredAnnulment && <p className="mb-2 text-xs text-muted-foreground">Puedes anular un pago hasta la medianoche del día en que lo registraste (hora de Perú).</p>}
           {entries.length === 0 ? <p className="text-sm text-muted-foreground">Todavía no hay pagos registrados.</p> :
             <ul className="flex flex-col gap-2">{entries.map((entry) => {
               const key = entry.kind + '-' + entry.id
               const target = canEdit ? entry.dateTarget : undefined
-              const canAnnul = entry.annulAmount !== undefined && (entry.kind === 'extra' ? canManageSeats : canDelete)
+              const canAnnul = entry.annulment !== undefined && canManageAnnulment(entry)
+                && toPaymentDay(entry.annulment.recordedAt) === today
               const action = historyAction?.key === key ? historyAction.type : undefined
               const closeEditor = () => setHistoryAction(null)
               let editor: ReactNode = null
@@ -179,7 +213,7 @@ function ConfirmAnnulPayment({ entry, profileId, busy, onAction, onClose }: {
 
   return <div className="flex flex-col gap-2">
     <h4 ref={heading} tabIndex={-1} className="font-semibold outline-none">¿Anular este pago?</h4>
-    <p className="text-sm text-muted-foreground">Se descontarán {formatMoney(entry.annulAmount ?? entry.amount)} del total abonado. El registro y su comprobante quedarán en el historial.</p>
+    <p className="text-sm text-muted-foreground">Se anulará el pago de {formatMoney(entry.annulment?.amount ?? entry.amount)} y se recalcularán los saldos. El registro y su comprobante quedarán en el historial.</p>
     <div className="grid grid-cols-2 gap-2 md:flex md:justify-end">
       <Button type="button" variant="outline" className="min-h-11 md:min-h-9" disabled={busy} onClick={onClose}>Volver</Button>
       <Button type="button" variant="destructive" className="min-h-11 md:min-h-9" disabled={busy} onClick={async () => {
@@ -222,7 +256,7 @@ function HistoryItem({ entry, onAnnul, onEditDate, editor, busy }: {
       <p className="font-medium">{entry.concept} {entry.ignored && <Badge variant="secondary">{entry.annulled ? 'Anulado' : 'Sin efecto'}</Badge>}</p>
       <p className="wrap-break-word text-xs text-muted-foreground">{[date, entry.note].filter(Boolean).join(' · ')}</p>
     </div>
-    <span className="text-right font-semibold whitespace-nowrap tabular-nums">{formatMoney(entry.amount)}</span>
+    <span className={cn('text-right font-semibold whitespace-nowrap tabular-nums', entry.kind === 'refund' && 'text-event-transfer')}>{formatMoney(entry.amount)}</span>
     {(entry.voucher || onAnnul || onEditDate) && <div className={cn(
       'col-span-2 mt-1.5 flex flex-wrap items-stretch gap-1.5 border-t border-foreground/10 pt-1.5',
       hasThreeActions && 'max-sm:grid max-sm:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)] max-sm:gap-1',

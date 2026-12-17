@@ -1,4 +1,4 @@
-import type { PromotionClosingBalance, PromotionClosingPayment } from './promotion-closing.types'
+import type { PromotionClosingBalance, PromotionClosingPayment, PromotionRefund } from './promotion-closing.types'
 import type { PermisoModulo, UsuarioSistema } from './permissions.types'
 import type { Mesa, MesaResumen, MesaAsiento, MesaCesion, MesaAbono, MesaInvitado, MesaCuenta, SalonObjeto, MesaTable } from './mesas.types'
 
@@ -19,6 +19,7 @@ export type Database = {
   public: {
     Tables: {
       promocion_abonos_cierre: MesaTable<PromotionClosingPayment>
+      promocion_devoluciones: MesaTable<PromotionRefund>
       mesas: MesaTable<Mesa>
       mesa_cesiones: MesaTable<MesaCesion>
       mesa_abonos: MesaTable<MesaAbono>

@@ -39,7 +39,7 @@ export function buildPaymentOrder(data: RankingData): Record<string, PaymentPrio
   const order: Record<string, PaymentPriority> = {}
   for (const profile of data.perfilesInscritos) {
     const history = getParticipantHistory(data, profile.id)
-    const recorded = history.filter((entry) => !entry.ignored && entry.amount !== 0)
+    const recorded = history.filter((entry) => !entry.ignored && entry.amount !== 0 && entry.kind !== 'refund')
     const dated = recorded.map((entry) => ({ ...entry, day: toPaymentDay(entry.date), second: toPaymentSecond(entry.date) }))
     const payments = dated.filter((entry) => entry.day && entry.amount > 0 && entry.kind !== 'benefit')
     const last = payments[0]

@@ -48,8 +48,9 @@ export function ParticipantPaymentForm({ profileId, promotionDebt, extrasDebt, c
     : null
   const promotion = validAmount ? Math.min(cents, promotionLimit) : 0
   const extras = validAmount ? cents - promotion : 0
+  const voucherRequired = extras > 0 || (scope === 'extras' && extraLimit > 0)
   const remaining = promotionDue - promotion + extrasDue - extras
-  const canSave = validAmount && !fileBlocked && (!promotion || Boolean(date && date <= today))
+  const canSave = validAmount && !fileBlocked && (!voucherRequired || file !== null) && (!promotion || Boolean(date && date <= today))
 
   return <form className="flex flex-col gap-4 border-t border-foreground/10 p-3" onSubmit={async (event) => {
     event.preventDefault()
@@ -110,8 +111,13 @@ export function ParticipantPaymentForm({ profileId, promotionDebt, extrasDebt, c
         <FieldLabel htmlFor={fieldId + '-reference'}>Referencia (opcional)</FieldLabel>
         <Input id={fieldId + '-reference'} className="h-11 md:h-9" value={reference} onChange={(event) => setReference(event.target.value)} maxLength={200} disabled={busy} />
       </Field>
-      <PaymentVoucherField disabled={busy} onChange={(value, blocked) => { setFile(value); setFileBlocked(blocked) }} />
+      <PaymentVoucherField required={voucherRequired} disabled={busy} onChange={(value, blocked) => { setFile(value); setFileBlocked(blocked) }} />
     </FieldGroup>
-    <Button type="submit" className="min-h-11 md:min-h-9" disabled={busy || !canSave}><BanknoteIcon data-icon="inline-start" />{busy ? 'Guardando…' : 'Guardar pago'}</Button>
+    <div className="grid gap-2">
+      <p id={fieldId + '-annulment'} className="text-xs text-muted-foreground">Podrás anular este pago hasta la medianoche de hoy (hora de Perú).</p>
+      <Button type="submit" className="min-h-11 md:min-h-9" disabled={busy || !canSave} aria-describedby={fieldId + '-annulment'}>
+        <BanknoteIcon data-icon="inline-start" />{busy ? 'Guardando…' : 'Guardar pago'}
+      </Button>
+    </div>
   </form>
 }

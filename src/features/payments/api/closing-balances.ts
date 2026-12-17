@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase/client'
-import type { PromotionClosingBalance, PromotionClosingPayment } from '@/types/promotion-closing.types'
+import type { PromotionClosingBalance, PromotionClosingPayment, PromotionRefund } from '@/types/promotion-closing.types'
 import { PROMOTION_GOAL } from '../utils/participant-totals'
 
 export async function fetchClosingSnapshot() {
@@ -17,6 +17,21 @@ export async function fetchClosingSnapshot() {
     if (paymentError) throw paymentError
     payments.push(...data)
     if (data.length < pageSize) return { balances, payments }
+  }
+}
+
+export async function fetchPromotionRefunds() {
+  const refunds: Omit<PromotionRefund, 'created_at'>[] = []
+  const pageSize = 500
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase.from('promocion_devoluciones')
+      .select('id, perfil_id, monto, fecha, referencia').order('id').range(offset, offset + pageSize - 1)
+    if (error) {
+      if (offset === 0 && (error.code === 'PGRST205' || error.code === '42P01')) return refunds
+      throw error
+    }
+    refunds.push(...data)
+    if (data.length < pageSize) return refunds
   }
 }
 
